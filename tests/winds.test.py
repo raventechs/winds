@@ -153,11 +153,13 @@ with sync_playwright() as p:
     p2.route('**/*', lambda r: r.fulfill(body=html,content_type='text/html') if r.request.url.startswith('http://t.test/') else r.fulfill(status=204,body=''))
     p2.goto('http://t.test/'); p2.wait_for_timeout(900)
     s0=p2.evaluate("window.__winds.sonido()")
-    check(p2.locator('#btnSon').count()==1 and s0['on'] and s0['estado'] is None, 'al abrir no suena solo (el navegador no lo permite) y espera el primer toque')
+    check(p2.locator('#btnSon').count()==1 and s0['on'] and s0['estado']!='running', 'al abrir lo intenta pero el navegador lo bloquea: espera el primer toque (estado %s)'%s0['estado'])
+    check(p2.locator('#avisoSon').is_visible() and 'activar el viento' in p2.inner_text('#avisoSon'), 'si el navegador bloquea el sonido aparece el aviso "Tocá la pantalla para activar el viento"')
     p2.mouse.click(200,420); p2.wait_for_timeout(3500)
     s1=p2.evaluate("window.__winds.sonido()")
     check(s1['estado']=='running' and s1['vol']>0.05, 'con el primer toque en la pantalla arranca el viento (estado %s, volumen %s)'%(s1['estado'],s1['vol']))
     check(p2.locator('#btnSon').inner_text().strip()=='🔊', 'el botón muestra que está sonando')
+    check(not p2.locator('#avisoSon').is_visible(), 'con el primer toque el aviso desaparece')
     mu=[]
     for _ in range(5):
         q=p2.evaluate("window.__winds.sonido()"); mu.append((round(q['fuerza'],3),round(q['filtro'])))

@@ -2,7 +2,11 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.6.1 (beta) · Fecha: 11/12/2026
+ Versión: 1.6.2 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.6.2
+  · Al abrir la app se intenta arrancar el viento solo. Si el navegador lo bloquea, aparece un aviso chico
+    "Tocá la pantalla para activar el viento" y el primer toque lo prende. Si estaba silenciado (🔇) se respeta.
 
  CAMBIOS 1.6.1
   · El viento de fondo ya no tiene un patrón fijo: cada ola dura entre 5 y 12 s, con fuerza, tono y un silbido leve al azar,
@@ -75,6 +79,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
 {{LEAFLET_CSS}}
+#avisoSon{position:fixed;left:50%;bottom:14px;transform:translateX(-50%);background:rgba(10,20,35,.88);color:#e8f4ff;border:1px solid rgba(120,200,255,.45);padding:8px 14px;border-radius:20px;font-size:13px;z-index:2000;pointer-events:none;max-width:90vw;text-align:center}#avisoSon[hidden]{display:none}
 </style>
 <style>
 :root{--bg:#0b1220;--panel:#121c30;--panel2:#1a2742;--txt:#e8eefc;--mut:#93a4c4;--line:#243456;--g:#22c55e;--y:#f5b50a;--r:#ef4444;--acc:#38bdf8}
@@ -214,7 +219,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.6.1",
+ "version": "1.6.2",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -537,8 +542,18 @@ $('btnSon').addEventListener('click',function(){cfg.sonido=!sonidoActivo();guard
 function primerToque(e){
   if(e.target&&e.target.closest&&e.target.closest('#btnSon'))return;
   ['pointerdown','keydown','touchend'].forEach(function(ev){document.removeEventListener(ev,primerToque,true)});
+  ocultarAvisoSon();
   arrancarSonido();
 }
+function ocultarAvisoSon(){var a=$('avisoSon');if(a)a.hidden=true}
+/* Al abrir se intenta arrancar solo; si el navegador lo bloquea, aparece un aviso chico (no tapa nada) y el primer toque lo prende */
+arrancarSonido();
+setTimeout(function(){
+  if(!sonidoActivo()||document.hidden)return;
+  if(snd.ctx&&snd.ctx.state==='running'){ocultarAvisoSon();return}
+  var a=$('avisoSon');if(a)a.hidden=false;
+  if(snd.ctx)snd.ctx.onstatechange=function(){if(snd.ctx.state==='running')ocultarAvisoSon()};
+},700);
 ['pointerdown','keydown','touchend'].forEach(function(ev){document.addEventListener(ev,primerToque,true)});
 document.addEventListener('visibilitychange',function(){
   if(!snd.ctx)return;
@@ -582,5 +597,6 @@ if('serviceWorker' in navigator)addEventListener('load',function(){navigator.ser
 window.__winds={sonido:function(){return{on:sonidoActivo(),estado:snd.ctx?snd.ctx.state:null,vol:snd.master?snd.master.gain.value:null,fuerza:snd.nodos?snd.nodos.m.gain.value:null,filtro:snd.nodos?snd.nodos.lp.frequency.value:null}},lugares:LUG,capas:function(){return cfg.capas},pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
 })();
 </script>
+<div id="avisoSon" hidden>🔊 Tocá la pantalla para activar el viento</div>
 </body>
 </html>
