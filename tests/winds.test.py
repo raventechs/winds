@@ -158,6 +158,11 @@ with sync_playwright() as p:
     s1=p2.evaluate("window.__winds.sonido()")
     check(s1['estado']=='running' and s1['vol']>0.05, 'con el primer toque en la pantalla arranca el viento (estado %s, volumen %s)'%(s1['estado'],s1['vol']))
     check(p2.locator('#btnSon').inner_text().strip()=='🔊', 'el botón muestra que está sonando')
+    mu=[]
+    for _ in range(5):
+        q=p2.evaluate("window.__winds.sonido()"); mu.append((round(q['fuerza'],3),round(q['filtro'])))
+        p2.wait_for_timeout(1200)
+    check(len(set(mu))>=4, 'el viento cambia todo el tiempo y no repite un patrón corto (%s)'%mu)
     p2.locator('#btnSon').click(); p2.wait_for_timeout(1000)
     s2=p2.evaluate("window.__winds.sonido()")
     check(not s2['on'] and s2['estado']=='suspended' and p2.locator('#btnSon').inner_text().strip()=='🔇', 'el botón silencia y pausa el sonido')
