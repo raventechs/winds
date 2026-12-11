@@ -1,4 +1,5 @@
 import json, sys, pathlib, re
+from collections import Counter
 from playwright.sync_api import sync_playwright
 root = pathlib.Path(__file__).resolve().parent.parent
 html = (root/'index.html').read_text()
@@ -39,7 +40,10 @@ with sync_playwright() as p:
         elif 'api.open-meteo.com' in u:
             estado['llamadas']+=1
             if estado['falla']: r.abort()
-            else: r.fulfill(body=json.dumps(respuesta(estado['modo'])), content_type='application/json')
+            else:
+                m=re.search(r'latitude=([^&]*)',u); n=len(m.group(1).split(',')) if m else N
+                cuerpo=respuesta(estado['modo']); cuerpo=(cuerpo*(n//N+1))[:n]
+                r.fulfill(body=json.dumps(cuerpo), content_type='application/json')
         else: r.fulfill(status=204, body='')
     pg.route('**/*', route)
     pg.goto('http://t.test/'); pg.wait_for_timeout(1500)
@@ -116,6 +120,33 @@ with sync_playwright() as p:
     contiene=pg.evaluate("(()=>{const m=window.__winds.mapa,b=m.getBounds(),p=window.__winds.prov;return b.contains(p.getNorthWest())&&b.contains(p.getSouthEast())})()")
     check(z<8 and contiene, 'a los 30 s sin tocar vuelve a mostrar toda la provincia')
     check(pg.locator('.leaflet-popup').count()==0, 'al volver se cierra el cartel abierto')
+    # v1.5: lugares en el mapa (aeródromos, planeadores, kite, aeromodelismo)
+    LU=pg.evaluate("window.__winds.lugares"); cnt=Counter(l['t'] for l in LU)
+    check(len(LU)>=60 and set(cnt)=={'aero','vela','kite','modelo'}, 'hay lugares de los 4 tipos (%s)'%dict(cnt))
+    check(all(-41.5<l['lat']<-33.0 and -63.6<l['lon']<-56.2 for l in LU), 'todos los lugares caen dentro de la provincia')
+    check(len({(l['t'],l['n']) for l in LU})==len(LU) and all(l['n'] for l in LU), 'sin lugares repetidos ni sin nombre')
+    check(pg.locator('.lug').count()==0, 'al empezar no hay lugares en el mapa (solo los 10 de viento)')
+    pg.locator('#btnCfg').click(); pg.wait_for_timeout(200)
+    check(pg.locator('#capasCfg .sw').count()==4 and all(pg.locator('#capasCfg .sw').nth(i).get_attribute('aria-checked')=='false' for i in range(4)), 'Ajustes tiene 4 filtros, todos apagados de entrada')
+    ll0=estado['llamadas']
+    pg.locator('#capasCfg .sw[data-t=aero]').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.lug').count()==cnt['aero'], 'prender aeródromos muestra %d lugares'%cnt['aero'])
+    check(estado['llamadas']==ll0+1, 'pide el viento de esos lugares en una sola consulta')
+    check(pg.evaluate("document.querySelectorAll('.lug.g,.lug.y,.lug.r').length")==cnt['aero'], 'cada lugar lleva el color del semáforo según su viento')
+    pg.locator('#capasCfg .sw[data-t=vela]').click(); pg.wait_for_timeout(900)
+    check(pg.locator('.lug').count()==cnt['aero']+cnt['vela'], 'prender planeadores suma los suyos')
+    check(json.loads(pg.evaluate("localStorage.getItem('winds.v1')")).get('capas',{}).get('vela')==True, 'el filtro queda guardado')
+    pg.locator('#btnCerrar').click(); pg.wait_for_timeout(200)
+    pg.evaluate("document.querySelector('.lug').click()"); pg.wait_for_timeout(500)
+    tx=pg.inner_text('.leaflet-popup') if pg.locator('.leaflet-popup').count() else ''
+    check('km/h' in tx and 'Cómo llegar' in tx, 'al tocar un lugar muestra su viento y "Cómo llegar"')
+    check(pg.locator('.leaflet-popup a[href*="google.com/maps"]').count()==1, 'el enlace abre el lugar en Google Maps')
+    pg.reload(); pg.wait_for_timeout(2500)
+    check(pg.locator('.lug').count()==cnt['aero']+cnt['vela'], 'al reabrir la app siguen prendidos los mismos filtros')
+    pg.locator('#btnCfg').click(); pg.wait_for_timeout(200)
+    for t_ in ('aero','vela'): pg.locator('#capasCfg .sw[data-t=%s]'%t_).click()
+    pg.wait_for_timeout(300); pg.locator('#btnCerrar').click(); pg.wait_for_timeout(200)
+    check(pg.locator('.lug').count()==0, 'apagar los filtros saca los lugares del mapa')
     # v1.4: planeador en 8 acostado continuo
     check(pg.locator('#vuelo svg').count()==1, 'hay un planeador en la barra')
     check(pg.inner_text('.logo').strip()=='V-Winds' and pg.title().startswith('V-Winds') and pg.evaluate("document.querySelectorAll('.logo b').length")==2, 'el nombre es V-Winds (logo con V y n resaltadas, y título)')

@@ -2,7 +2,15 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.4.1 (beta) · Fecha: 11/12/2026
+ Versión: 1.5.0 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.5.0
+  · Nuevo en Ajustes: "Lugares en el mapa" con 4 filtros para aeronáutica y deportes de viento: aeródromos y aeroclubes,
+    vuelo a vela (planeadores), kitesurf y windsurf, y aeromodelismo. Vienen apagados; se prenden y se apagan al toque y
+    quedan guardados en el celular.
+  · Cada lugar se marca con un ícono chico y, al tocarlo, muestra el viento de ese sitio (ahora, mañana o pasado) con el
+    color del semáforo, una nota y un enlace "Cómo llegar". Los 10 lugares de más viento siguen igual.
+  · La lista de lugares vive en parts/lugares.json (se puede corregir o ampliar sin tocar el código).
 
  CAMBIOS 1.4.1
   · La app pasa a llamarse V-Winds (logo con la V y la n en celeste, título, nombre al instalarla y textos).
@@ -100,6 +108,15 @@ h2{font-size:17px;margin:6px 2px 8px}
 .leyenda{display:flex;gap:14px;flex-wrap:wrap;margin:10px 2px 0;color:var(--mut);font-size:13px}
 .pin{display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:800;border:3px solid #fff;box-shadow:0 2px 8px #0008;text-shadow:0 1px 2px #0007}
 .pin.g{background:var(--g)}.pin.y{background:var(--y);color:#2a1d00;text-shadow:none}.pin.r{background:var(--r)}
+.sw{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:14px;padding:10px 12px;margin-bottom:8px;font:inherit;cursor:pointer}
+.sw .ic{font-size:22px;width:30px;text-align:center}.sw .tx{flex:1}.sw .tx b{display:block}.sw .tx small{color:var(--mut)}
+.sw .pil{width:46px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.sw .pil::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true] .pil{background:var(--acc)}.sw[aria-checked=true] .pil::after{left:23px}
+.hoja h4{margin:18px 0 6px;font-size:16px}
+.lug{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#0b1220;border:3px solid #7d8aa5;font-size:11px;line-height:1;box-shadow:0 1px 5px #0009}
+.lug.g{border-color:var(--g)}.lug.y{border-color:var(--y)}.lug.r{border-color:var(--r)}
+.leaflet-popup-content a{color:#0369a1;font-weight:700}
 .leaflet-popup-content{font:14px/1.35 system-ui,sans-serif;color:#0f1b33}
 .leaflet-control-attribution{font-size:9.5px!important}
 /* ajustes */
@@ -154,15 +171,19 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
   <p class="pie">Se ordena por <b>ráfaga máxima</b> (en «Ahora», la de la hora actual; en «Mañana» y «Pasado», la más fuerte prevista en las 24 h del día). Es lo que más importa para trabajos en altura, antenas y andamios. La velocidad media figura como dato secundario. Viento a 10 m del suelo, modelo de pronóstico en vivo de Open-Meteo: es una referencia, no reemplaza el parte del Servicio Meteorológico Nacional ni el criterio de quien está en el lugar.</p>
 </main>
 
-<div id="ajustes" role="dialog" aria-modal="true" aria-label="Límites de viento">
+<div id="ajustes" role="dialog" aria-modal="true" aria-label="Ajustes">
   <div class="hoja">
-    <h3>Límites de viento</h3>
+    <h3>Ajustes</h3>
+    <h4 style="margin-top:6px">Límites de viento</h4>
     <p>La ráfaga en km/h que pinta cada color. Se guardan en este celular.</p>
     <div class="barra" id="barraPrev"></div>
     <div class="campo"><label><span class="dot y"></span> Amarillo desde<small>precaución</small></label><input id="inY" type="number" inputmode="numeric" min="1" max="200" step="1"> <span>km/h</span></div>
     <div class="campo"><label><span class="dot r"></span> Rojo desde<small>no trabajar / peligro</small></label><input id="inR" type="number" inputmode="numeric" min="2" max="250" step="1"> <span>km/h</span></div>
     <div class="campo" style="margin-bottom:6px"><label><span class="dot g"></span> Verde<small>por debajo del amarillo</small></label></div>
     <p id="errCampos"></p>
+    <h4>Lugares en el mapa</h4>
+    <p>Prendé los que quieras ver. Cada lugar muestra el viento de ese sitio y cómo llegar. Se guardan al tocar.</p>
+    <div id="capasCfg"></div>
     <div class="btns">
       <button class="btn" id="btnGuardar">Guardar</button>
       <button class="btn sec" id="btnFabrica">Valores de fábrica</button>
@@ -175,7 +196,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.4.1",
+ "version": "1.5.0",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -185,7 +206,8 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
  "topN": 10,
  "refrescoMin": 10,
  "vencePronosticoMin": 90,
- "localidades": {{LOCALIDADES}}
+ "localidades": {{LOCALIDADES}},
+ "lugares": {{LUGARES}}
 }
 </script>
 <script>
@@ -197,10 +219,18 @@ var KEY='winds.v1', KDATA='winds.datos.v1';
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 
+/* ---------- lugares de interés ---------- */
+var TIPOS=[
+ {id:'aero',ic:'✈️',n:'Aeródromos y aeroclubes',d:'Aviación civil, avionetas y escuelas de vuelo'},
+ {id:'vela',ic:'🛩️',n:'Vuelo a vela (planeadores)',d:'Clubes donde se vuela sin motor'},
+ {id:'kite',ic:'🪁',n:'Kitesurf y windsurf',d:'Spots de costa, lagunas y río'},
+ {id:'modelo',ic:'🕹️',n:'Aeromodelismo',d:'Clubes y campos de vuelo de modelos'}];
+var LUG=CFG.lugares.map(function(a,i){return{i:i,t:a[0],n:a[1],lat:a[2],lon:a[3],nota:a[4],aprox:!!a[5]}});
 /* ---------- ajustes guardados ---------- */
 function leerCfg(){var o={};try{o=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   var y=+o.y,r=+o.r; if(!(y>0&&r>y)){y=CFG.limitesFabrica.y;r=CFG.limitesFabrica.r}
-  return{y:y,r:r,tema:o.tema||'auto'}}
+  var cp={};TIPOS.forEach(function(t){cp[t.id]=!!(o.capas&&o.capas[t.id])});
+  return{y:y,r:r,tema:o.tema||'auto',capas:cp}}
 function guardarCfg(c){try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}}
 var cfg=leerCfg();
 
@@ -257,7 +287,7 @@ function actualizar(){
     if(!datos)datos=leerDatos();
     if(datos)avisar('Sin conexión con el servicio de viento: se muestra el último dato guardado ('+hhmm(datos.hora)+'). Probá actualizar en un rato.',false);
     else avisar('No pude traer el viento. Revisá tu conexión y tocá ⟳.',true);
-  }).then(function(){cargando=false;$('btnAct').classList.remove('spin');pintar()});
+  }).then(function(){cargando=false;$('btnAct').classList.remove('spin');pintar();traerLug()});
 }
 function hhmm(ms){var d=new Date(ms);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 function avisar(t,err){var a=$('aviso');a.textContent=t;a.className=err?'err':'';a.style.display=t?'block':'none'}
@@ -282,6 +312,53 @@ reiniciarVuelta();
 function popup(l){
   return '<b>'+esc(l.n)+'</b><br>'+(l.h!=null?'Ráfaga máxima prevista':'Ráfaga')+': <b>'+Math.round(l.g)+' km/h</b>'+(l.v!=null?'<br>Viento medio: '+Math.round(l.v)+' km/h':'')+(l.d!=null?'<br>Del '+desde(l.d):'')+(l.h!=null?'<br>Hora de la ráfaga máxima: '+l.h+' h':'');
 }
+
+/* ---------- lugares de interés (aeródromos, planeadores, kite, aeromodelismo) ---------- */
+var datosLug={}, capaLug=L.layerGroup().addTo(map), cargandoLug=false, pendLug=false;
+function nomTipo(id){for(var i=0;i<TIPOS.length;i++)if(TIPOS[i].id===id)return TIPOS[i]}
+function lugVisibles(){return LUG.filter(function(l){return cfg.capas[l.t]})}
+function vistaLug(l){ // viento del lugar según el día elegido
+  var d=datosLug[l.i]; if(!d)return null;
+  if(dia===0)return{g:d.g,v:d.v,d:d.d,h:null};
+  var f=d.f&&d.f[dia-1]; return f?{g:f.g,v:f.v,d:f.d,h:f.h}:null;
+}
+function popupLug(l){
+  var t=nomTipo(l.t), x=vistaLug(l), h='<b>'+esc(l.n)+'</b><br><small>'+t.ic+' '+esc(t.n)+'</small>';
+  if(x){var k=color(x.g);h+='<br>'+(x.h!=null?'Ráfaga máxima prevista':'Ráfaga')+': <b>'+Math.round(x.g)+' km/h</b> ('+TXT[k]+')'+(x.v!=null?'<br>Viento medio: '+Math.round(x.v)+' km/h':'')+(x.d!=null?' · del '+desde(x.d):'')+(x.h!=null?'<br>Hora de la ráfaga máxima: '+x.h+' h':'')}
+  else h+='<br><i>'+(cargandoLug?'Consultando el viento…':'Sin dato de viento por ahora')+'</i>';
+  if(l.nota)h+='<br>'+esc(l.nota);
+  if(l.aprox)h+='<br><i>Ubicación aproximada: verificala antes de ir.</i>';
+  return h+'<br><a href="https://www.google.com/maps/search/?api=1&query='+l.lat+','+l.lon+'" target="_blank" rel="noopener">Cómo llegar</a>';
+}
+function pintarLug(){
+  capaLug.clearLayers();
+  lugVisibles().forEach(function(l){
+    var x=vistaLug(l), k=x?color(x.g):'', t=nomTipo(l.t);
+    var m=L.marker([l.lat,l.lon],{icon:L.divIcon({className:'',html:'<div class="lug '+k+'" title="'+esc(l.n)+'">'+t.ic+'</div>',iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:-500,keyboard:false});
+    m.bindPopup(popupLug(l)); m.addTo(capaLug);
+  });
+}
+function traerLug(){
+  var vis=lugVisibles(); if(!vis.length)return;
+  if(cargandoLug){pendLug=true;return}
+  cargandoLug=true;
+  var u=CFG.apiClima+'?latitude='+vis.map(function(l){return l.lat}).join(',')+'&longitude='+vis.map(function(l){return l.lon}).join(',')+'&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&forecast_days='+(CFG.diasAdelante+1)+'&wind_speed_unit=kmh&timezone=America%2FArgentina%2FBuenos_Aires';
+  var ctl=new AbortController(), to=setTimeout(function(){ctl.abort()},20000);
+  fetch(u,{signal:ctl.signal,cache:'no-store'}).then(function(r){clearTimeout(to);if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(j){
+    var arr=Array.isArray(j)?j:[j];
+    arr.forEach(function(x,i){var l=vis[i],c=x&&x.current; if(!l||!c)return;
+      var g=+c.wind_gusts_10m,v=+c.wind_speed_10m,d=+c.wind_direction_10m; if(!isFinite(g))return;
+      datosLug[l.i]={g:g,v:isFinite(v)?v:null,d:isFinite(d)?d:null,f:pronostico(x.hourly)}});
+  }).catch(function(){clearTimeout(to)}).then(function(){cargandoLug=false;pintarLug();if(pendLug){pendLug=false;traerLug()}});
+}
+function pintarCapasCfg(){
+  $('capasCfg').innerHTML=TIPOS.map(function(t){var n=LUG.filter(function(l){return l.t===t.id}).length;
+    return '<button class="sw" role="switch" data-t="'+t.id+'" aria-checked="'+(!!cfg.capas[t.id])+'"><span class="ic">'+t.ic+'</span><span class="tx"><b>'+esc(t.n)+'</b><small>'+esc(t.d)+' · '+n+' lugares</small></span><span class="pil"></span></button>'}).join('');
+}
+$('capasCfg').addEventListener('click',function(e){
+  var b=e.target.closest('.sw'); if(!b)return;
+  cfg.capas[b.dataset.t]=!cfg.capas[b.dataset.t]; guardarCfg(cfg); pintarCapasCfg(); pintarLug(); traerLug(); reiniciarVuelta();
+});
 
 /* ---------- pantalla ---------- */
 var dia=0; // 0 = ahora, 1 = mañana, 2 = pasado
@@ -332,6 +409,7 @@ function pintar(){
     }
     m.bindPopup(popup(l)); m.addTo(capa); marcas[l.n]=m;
   });
+  pintarLug();
 }
 $('lista').addEventListener('click',function(e){
   var b=e.target.closest('.fila'); if(!b)return;
@@ -399,7 +477,7 @@ function prevBarra(){
   if(!(y>0&&r>y)){$('barraPrev').innerHTML='';return}
   $('barraPrev').innerHTML='<i style="background:var(--g);width:'+(y/tot*100)+'%"></i><i style="background:var(--y);width:'+((r-y)/tot*100)+'%"></i><i style="background:var(--r);flex:1"></i>';
 }
-function abrirCfg(){$('inY').value=cfg.y;$('inR').value=cfg.r;$('errCampos').textContent='';prevBarra();$('ajustes').classList.add('on')}
+function abrirCfg(){pintarCapasCfg();$('inY').value=cfg.y;$('inR').value=cfg.r;$('errCampos').textContent='';prevBarra();$('ajustes').classList.add('on')}
 function cerrarCfg(){$('ajustes').classList.remove('on')}
 $('btnCfg').addEventListener('click',abrirCfg);
 $('btnCerrar').addEventListener('click',cerrarCfg);
@@ -421,7 +499,7 @@ actualizar();
 setInterval(function(){if(!document.hidden)actualizar()},CFG.refrescoMin*60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&(!datos||Date.now()-datos.hora>CFG.refrescoMin*60000))actualizar()});
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
-window.__winds={pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
+window.__winds={lugares:LUG,capas:function(){return cfg.capas},pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
 })();
 </script>
 </body>

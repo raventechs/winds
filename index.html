@@ -2,7 +2,15 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.4.1 (beta) · Fecha: 11/12/2026
+ Versión: 1.5.0 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.5.0
+  · Nuevo en Ajustes: "Lugares en el mapa" con 4 filtros para aeronáutica y deportes de viento: aeródromos y aeroclubes,
+    vuelo a vela (planeadores), kitesurf y windsurf, y aeromodelismo. Vienen apagados; se prenden y se apagan al toque y
+    quedan guardados en el celular.
+  · Cada lugar se marca con un ícono chico y, al tocarlo, muestra el viento de ese sitio (ahora, mañana o pasado) con el
+    color del semáforo, una nota y un enlace "Cómo llegar". Los 10 lugares de más viento siguen igual.
+  · La lista de lugares vive en parts/lugares.json (se puede corregir o ampliar sin tocar el código).
 
  CAMBIOS 1.4.1
   · La app pasa a llamarse V-Winds (logo con la V y la n en celeste, título, nombre al instalarla y textos).
@@ -761,6 +769,15 @@ h2{font-size:17px;margin:6px 2px 8px}
 .leyenda{display:flex;gap:14px;flex-wrap:wrap;margin:10px 2px 0;color:var(--mut);font-size:13px}
 .pin{display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:800;border:3px solid #fff;box-shadow:0 2px 8px #0008;text-shadow:0 1px 2px #0007}
 .pin.g{background:var(--g)}.pin.y{background:var(--y);color:#2a1d00;text-shadow:none}.pin.r{background:var(--r)}
+.sw{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:14px;padding:10px 12px;margin-bottom:8px;font:inherit;cursor:pointer}
+.sw .ic{font-size:22px;width:30px;text-align:center}.sw .tx{flex:1}.sw .tx b{display:block}.sw .tx small{color:var(--mut)}
+.sw .pil{width:46px;height:26px;border-radius:13px;background:var(--line);position:relative;flex:none;transition:background .15s}
+.sw .pil::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:left .15s}
+.sw[aria-checked=true] .pil{background:var(--acc)}.sw[aria-checked=true] .pil::after{left:23px}
+.hoja h4{margin:18px 0 6px;font-size:16px}
+.lug{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#0b1220;border:3px solid #7d8aa5;font-size:11px;line-height:1;box-shadow:0 1px 5px #0009}
+.lug.g{border-color:var(--g)}.lug.y{border-color:var(--y)}.lug.r{border-color:var(--r)}
+.leaflet-popup-content a{color:#0369a1;font-weight:700}
 .leaflet-popup-content{font:14px/1.35 system-ui,sans-serif;color:#0f1b33}
 .leaflet-control-attribution{font-size:9.5px!important}
 /* ajustes */
@@ -815,15 +832,19 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
   <p class="pie">Se ordena por <b>ráfaga máxima</b> (en «Ahora», la de la hora actual; en «Mañana» y «Pasado», la más fuerte prevista en las 24 h del día). Es lo que más importa para trabajos en altura, antenas y andamios. La velocidad media figura como dato secundario. Viento a 10 m del suelo, modelo de pronóstico en vivo de Open-Meteo: es una referencia, no reemplaza el parte del Servicio Meteorológico Nacional ni el criterio de quien está en el lugar.</p>
 </main>
 
-<div id="ajustes" role="dialog" aria-modal="true" aria-label="Límites de viento">
+<div id="ajustes" role="dialog" aria-modal="true" aria-label="Ajustes">
   <div class="hoja">
-    <h3>Límites de viento</h3>
+    <h3>Ajustes</h3>
+    <h4 style="margin-top:6px">Límites de viento</h4>
     <p>La ráfaga en km/h que pinta cada color. Se guardan en este celular.</p>
     <div class="barra" id="barraPrev"></div>
     <div class="campo"><label><span class="dot y"></span> Amarillo desde<small>precaución</small></label><input id="inY" type="number" inputmode="numeric" min="1" max="200" step="1"> <span>km/h</span></div>
     <div class="campo"><label><span class="dot r"></span> Rojo desde<small>no trabajar / peligro</small></label><input id="inR" type="number" inputmode="numeric" min="2" max="250" step="1"> <span>km/h</span></div>
     <div class="campo" style="margin-bottom:6px"><label><span class="dot g"></span> Verde<small>por debajo del amarillo</small></label></div>
     <p id="errCampos"></p>
+    <h4>Lugares en el mapa</h4>
+    <p>Prendé los que quieras ver. Cada lugar muestra el viento de ese sitio y cómo llegar. Se guardan al tocar.</p>
+    <div id="capasCfg"></div>
     <div class="btns">
       <button class="btn" id="btnGuardar">Guardar</button>
       <button class="btn sec" id="btnFabrica">Valores de fábrica</button>
@@ -842,7 +863,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.4.1",
+ "version": "1.5.0",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -852,7 +873,8 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
  "topN": 10,
  "refrescoMin": 10,
  "vencePronosticoMin": 90,
- "localidades": [["La Plata", -34.92, -57.95], ["Ciudad de Buenos Aires", -34.6, -58.38], ["Quilmes", -34.72, -58.26], ["Lomas de Zamora", -34.76, -58.4], ["San Justo (La Matanza)", -34.68, -58.56], ["Morón", -34.65, -58.62], ["Merlo", -34.67, -58.73], ["Moreno", -34.64, -58.79], ["San Isidro", -34.47, -58.53], ["Tigre", -34.43, -58.58], ["Pilar", -34.46, -58.91], ["Escobar", -34.35, -58.79], ["Luján", -34.57, -59.11], ["Cañuelas", -35.05, -58.76], ["San Vicente", -35.03, -58.42], ["Ezeiza", -34.85, -58.52], ["Zárate", -34.1, -59.03], ["Campana", -34.16, -58.96], ["San Nicolás", -33.33, -60.21], ["Pergamino", -33.89, -60.57], ["Junín", -34.59, -60.95], ["Chacabuco", -34.64, -60.47], ["Chivilcoy", -34.9, -60.02], ["Mercedes", -34.65, -59.43], ["Bragado", -35.12, -60.49], ["9 de Julio", -35.44, -60.88], ["Carlos Casares", -35.62, -61.37], ["Trenque Lauquen", -35.97, -62.73], ["Pehuajó", -35.81, -61.9], ["General Villegas", -35.03, -63.01], ["Lincoln", -34.87, -61.53], ["Rojas", -34.2, -60.73], ["Salto", -34.29, -60.25], ["Ramallo", -33.48, -60.01], ["Lobos", -35.19, -59.09], ["Navarro", -34.99, -59.28], ["Saladillo", -35.64, -59.78], ["25 de Mayo", -35.43, -60.17], ["Azul", -36.78, -59.86], ["Olavarría", -36.89, -60.32], ["Tandil", -37.32, -59.13], ["Balcarce", -37.84, -58.26], ["Necochea", -38.55, -58.74], ["Tres Arroyos", -38.38, -60.28], ["Coronel Dorrego", -38.72, -61.29], ["Bahía Blanca", -38.72, -62.27], ["Punta Alta", -38.88, -62.07], ["Coronel Suárez", -37.46, -61.93], ["Tornquist", -38.1, -62.22], ["Pigüé", -37.6, -62.4], ["Carhué", -37.18, -62.76], ["Guaminí", -37.02, -62.42], ["Coronel Pringles", -37.99, -61.36], ["Médanos", -38.83, -62.69], ["Carmen de Patagones", -40.8, -62.98], ["Pedro Luro", -39.5, -62.68], ["Mar del Plata", -38.0, -57.56], ["Miramar", -38.27, -57.84], ["Villa Gesell", -37.26, -56.97], ["Pinamar", -37.11, -56.86], ["San Clemente del Tuyú", -36.36, -56.72], ["Mar del Tuyú", -36.58, -56.68], ["Santa Teresita", -36.54, -56.69], ["Chascomús", -35.57, -58.01], ["Dolores", -36.31, -57.68], ["General Madariaga", -37.0, -57.14], ["Lobería", -38.16, -58.78], ["Ayacucho", -37.15, -58.49], ["Las Flores", -36.02, -59.1], ["General Belgrano", -35.77, -58.5], ["Rauch", -36.78, -59.09], ["Tapalqué", -36.35, -60.02], ["Bolívar", -36.23, -61.11], ["Henderson", -36.31, -61.72], ["Daireaux", -36.6, -61.74], ["Magdalena", -35.08, -57.52], ["Punta Indio", -35.27, -57.23], ["Brandsen", -35.17, -58.23], ["Ensenada", -34.86, -57.91], ["Sierra de la Ventana", -38.14, -61.8]]
+ "localidades": [["La Plata", -34.92, -57.95], ["Ciudad de Buenos Aires", -34.6, -58.38], ["Quilmes", -34.72, -58.26], ["Lomas de Zamora", -34.76, -58.4], ["San Justo (La Matanza)", -34.68, -58.56], ["Morón", -34.65, -58.62], ["Merlo", -34.67, -58.73], ["Moreno", -34.64, -58.79], ["San Isidro", -34.47, -58.53], ["Tigre", -34.43, -58.58], ["Pilar", -34.46, -58.91], ["Escobar", -34.35, -58.79], ["Luján", -34.57, -59.11], ["Cañuelas", -35.05, -58.76], ["San Vicente", -35.03, -58.42], ["Ezeiza", -34.85, -58.52], ["Zárate", -34.1, -59.03], ["Campana", -34.16, -58.96], ["San Nicolás", -33.33, -60.21], ["Pergamino", -33.89, -60.57], ["Junín", -34.59, -60.95], ["Chacabuco", -34.64, -60.47], ["Chivilcoy", -34.9, -60.02], ["Mercedes", -34.65, -59.43], ["Bragado", -35.12, -60.49], ["9 de Julio", -35.44, -60.88], ["Carlos Casares", -35.62, -61.37], ["Trenque Lauquen", -35.97, -62.73], ["Pehuajó", -35.81, -61.9], ["General Villegas", -35.03, -63.01], ["Lincoln", -34.87, -61.53], ["Rojas", -34.2, -60.73], ["Salto", -34.29, -60.25], ["Ramallo", -33.48, -60.01], ["Lobos", -35.19, -59.09], ["Navarro", -34.99, -59.28], ["Saladillo", -35.64, -59.78], ["25 de Mayo", -35.43, -60.17], ["Azul", -36.78, -59.86], ["Olavarría", -36.89, -60.32], ["Tandil", -37.32, -59.13], ["Balcarce", -37.84, -58.26], ["Necochea", -38.55, -58.74], ["Tres Arroyos", -38.38, -60.28], ["Coronel Dorrego", -38.72, -61.29], ["Bahía Blanca", -38.72, -62.27], ["Punta Alta", -38.88, -62.07], ["Coronel Suárez", -37.46, -61.93], ["Tornquist", -38.1, -62.22], ["Pigüé", -37.6, -62.4], ["Carhué", -37.18, -62.76], ["Guaminí", -37.02, -62.42], ["Coronel Pringles", -37.99, -61.36], ["Médanos", -38.83, -62.69], ["Carmen de Patagones", -40.8, -62.98], ["Pedro Luro", -39.5, -62.68], ["Mar del Plata", -38.0, -57.56], ["Miramar", -38.27, -57.84], ["Villa Gesell", -37.26, -56.97], ["Pinamar", -37.11, -56.86], ["San Clemente del Tuyú", -36.36, -56.72], ["Mar del Tuyú", -36.58, -56.68], ["Santa Teresita", -36.54, -56.69], ["Chascomús", -35.57, -58.01], ["Dolores", -36.31, -57.68], ["General Madariaga", -37.0, -57.14], ["Lobería", -38.16, -58.78], ["Ayacucho", -37.15, -58.49], ["Las Flores", -36.02, -59.1], ["General Belgrano", -35.77, -58.5], ["Rauch", -36.78, -59.09], ["Tapalqué", -36.35, -60.02], ["Bolívar", -36.23, -61.11], ["Henderson", -36.31, -61.72], ["Daireaux", -36.6, -61.74], ["Magdalena", -35.08, -57.52], ["Punta Indio", -35.27, -57.23], ["Brandsen", -35.17, -58.23], ["Ensenada", -34.86, -57.91], ["Sierra de la Ventana", -38.14, -61.8]],
+ "lugares": [["aero","Aeroclub Bahía Blanca",-38.6721,-62.3528,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Balcarce",-37.9156,-58.3442,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Olavarría",-36.9644,-60.2758,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Tandil",-37.2656,-59.0933,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Arrecifes",-34.0797,-60.0464,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Escobar",-34.2986,-58.7989,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Capitán Sarmiento",-34.1639,-59.7311,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Vedia",-34.4817,-61.4903,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub General Las Heras",-34.9206,-58.9164,"Aeródromo / aeroclub de la provincia.",0],["aero","Aero Club Punta Alta",-38.8342,-62.0869,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Coronel Vidal",-37.4689,-57.7669,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub 9 de Julio",-35.3997,-60.9358,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo Zárate",-34.1199,-59.0832,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo Bragado",-35.1458,-60.4803,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo Chascomús",-35.5426,-58.0521,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo Mercedes",-34.6381,-59.4554,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo San Andrés de Giles",-34.4703,-59.4246,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo General Madariaga",-37.0392,-57.1372,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo Pinamar",-37.0911,-56.9783,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo Gonzales Chaves",-38.0295,-60.1357,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto San Fernando",-34.4532,-58.5896,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto La Plata",-34.9722,-57.8947,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Morón",-34.6763,-58.6428,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto El Palomar",-34.6099,-58.6126,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Ezeiza",-34.8222,-58.5358,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Comandante Espora (Bahía Blanca)",-38.725,-62.1693,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Tres Arroyos",-38.3869,-60.3297,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Santa Teresita",-36.5423,-56.7218,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Astor Piazzolla (Mar del Plata)",-37.9342,-57.5733,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Necochea",-38.4907,-58.8163,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Pehuajó",-35.8446,-61.8576,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Tandil (Héroes de Malvinas)",-37.2346,-59.2286,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Villa Gesell",-37.2354,-57.0292,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Pergamino",-33.919,-60.648,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Azul",-36.8369,-59.8803,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Dolores",-36.3225,-57.7214,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Pigüé",-37.6071,-62.3826,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeropuerto Coronel Suárez",-37.4461,-61.8893,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeródromo Miramar",-38.2271,-57.8697,"Aeródromo / aeroclub de la provincia.",0],["aero","Aeroclub Río de la Plata (Berazategui)",-34.7733,-58.2035,"Pista de césped y escuela de vuelo; calles 5 y 160, frente a la autopista Buenos Aires–La Plata.",1],["vela","Club de Planeadores Mar del Plata",-38.0153,-57.6536,"En Batán. Paseos en planeador y escuela de vuelo a vela desde 1937.",0],["vela","Club de Planeadores Otto Ballod (Gonzales Chaves)",-38.0295,-60.1357,"Capital Nacional del Vuelo a Vela; sede de campeonatos nacionales e internacionales.",0],["vela","Club Planeadores Zárate",-34.1199,-59.0832,"Bautismos y escuela de vuelo a vela, a unos 80 km de Buenos Aires.",0],["vela","Aeroclub 9 de Julio",-35.3997,-60.9358,"Escuela de vuelo: pilotos privados de avión y de planeador.",0],["vela","Aero Club Punta Alta",-38.8342,-62.0869,"Participa en la Federación Argentina de Vuelo a Vela; también tiene aeromodelismo.",0],["vela","Club de Planeadores Tandil",-37.2656,-59.0933,"Ruta 74, camino a Ayacucho, a unos 15 km de la ciudad. Desde 1946. Ubicación aproximada.",1],["kite","Cariló",-37.1667,-56.9,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Pinamar",-37.1085,-56.861,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Villa Gesell",-37.263,-56.973,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Mar Azul",-37.33,-57.027,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Laguna de Mar Chiquita",-37.72,-57.46,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Playa Grande (Mar del Plata)",-38.034,-57.533,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Punta Mogotes (Mar del Plata)",-38.075,-57.533,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Miramar",-38.27,-57.84,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Necochea",-38.59,-58.725,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Claromecó",-38.859,-60.071,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Monte Hermoso",-38.984,-61.295,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Laguna de Chascomús",-35.58,-58.015,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Laguna de Lobos",-35.19,-59.08,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","Punta Rasa (San Clemente)",-36.315,-56.77,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["kite","San Isidro / Acassuso (Río de la Plata)",-34.465,-58.495,"Spot de kitesurf y windsurf. Ubicación aproximada de la zona.",1],["modelo","Club Aeromodelista Saladillense",-35.6049,-59.8165,"Campo de vuelo Walter «Chispa» López, junto al aeroclub de Saladillo.",1],["modelo","Centro Aeromodelista Tandil",-37.2656,-59.0933,"Vuela en el campo del Aeroclub Tandil.",0],["modelo","Aeromodelismo · Aero Club Punta Alta",-38.8342,-62.0869,"Subcomisión de aeromodelismo; festival anual «Volando junto al mar».",0],["modelo","Club Aeromodelistas Newbery (Ezeiza)",-34.83,-58.55,"Camino al Centro Atómico, km 5. Sede de campeonatos nacionales. Ubicación aproximada.",1]]
 }
 </script>
 <script>
@@ -864,10 +886,18 @@ var KEY='winds.v1', KDATA='winds.datos.v1';
 var $=function(id){return document.getElementById(id)};
 function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
 
+/* ---------- lugares de interés ---------- */
+var TIPOS=[
+ {id:'aero',ic:'✈️',n:'Aeródromos y aeroclubes',d:'Aviación civil, avionetas y escuelas de vuelo'},
+ {id:'vela',ic:'🛩️',n:'Vuelo a vela (planeadores)',d:'Clubes donde se vuela sin motor'},
+ {id:'kite',ic:'🪁',n:'Kitesurf y windsurf',d:'Spots de costa, lagunas y río'},
+ {id:'modelo',ic:'🕹️',n:'Aeromodelismo',d:'Clubes y campos de vuelo de modelos'}];
+var LUG=CFG.lugares.map(function(a,i){return{i:i,t:a[0],n:a[1],lat:a[2],lon:a[3],nota:a[4],aprox:!!a[5]}});
 /* ---------- ajustes guardados ---------- */
 function leerCfg(){var o={};try{o=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   var y=+o.y,r=+o.r; if(!(y>0&&r>y)){y=CFG.limitesFabrica.y;r=CFG.limitesFabrica.r}
-  return{y:y,r:r,tema:o.tema||'auto'}}
+  var cp={};TIPOS.forEach(function(t){cp[t.id]=!!(o.capas&&o.capas[t.id])});
+  return{y:y,r:r,tema:o.tema||'auto',capas:cp}}
 function guardarCfg(c){try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}}
 var cfg=leerCfg();
 
@@ -924,7 +954,7 @@ function actualizar(){
     if(!datos)datos=leerDatos();
     if(datos)avisar('Sin conexión con el servicio de viento: se muestra el último dato guardado ('+hhmm(datos.hora)+'). Probá actualizar en un rato.',false);
     else avisar('No pude traer el viento. Revisá tu conexión y tocá ⟳.',true);
-  }).then(function(){cargando=false;$('btnAct').classList.remove('spin');pintar()});
+  }).then(function(){cargando=false;$('btnAct').classList.remove('spin');pintar();traerLug()});
 }
 function hhmm(ms){var d=new Date(ms);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
 function avisar(t,err){var a=$('aviso');a.textContent=t;a.className=err?'err':'';a.style.display=t?'block':'none'}
@@ -949,6 +979,53 @@ reiniciarVuelta();
 function popup(l){
   return '<b>'+esc(l.n)+'</b><br>'+(l.h!=null?'Ráfaga máxima prevista':'Ráfaga')+': <b>'+Math.round(l.g)+' km/h</b>'+(l.v!=null?'<br>Viento medio: '+Math.round(l.v)+' km/h':'')+(l.d!=null?'<br>Del '+desde(l.d):'')+(l.h!=null?'<br>Hora de la ráfaga máxima: '+l.h+' h':'');
 }
+
+/* ---------- lugares de interés (aeródromos, planeadores, kite, aeromodelismo) ---------- */
+var datosLug={}, capaLug=L.layerGroup().addTo(map), cargandoLug=false, pendLug=false;
+function nomTipo(id){for(var i=0;i<TIPOS.length;i++)if(TIPOS[i].id===id)return TIPOS[i]}
+function lugVisibles(){return LUG.filter(function(l){return cfg.capas[l.t]})}
+function vistaLug(l){ // viento del lugar según el día elegido
+  var d=datosLug[l.i]; if(!d)return null;
+  if(dia===0)return{g:d.g,v:d.v,d:d.d,h:null};
+  var f=d.f&&d.f[dia-1]; return f?{g:f.g,v:f.v,d:f.d,h:f.h}:null;
+}
+function popupLug(l){
+  var t=nomTipo(l.t), x=vistaLug(l), h='<b>'+esc(l.n)+'</b><br><small>'+t.ic+' '+esc(t.n)+'</small>';
+  if(x){var k=color(x.g);h+='<br>'+(x.h!=null?'Ráfaga máxima prevista':'Ráfaga')+': <b>'+Math.round(x.g)+' km/h</b> ('+TXT[k]+')'+(x.v!=null?'<br>Viento medio: '+Math.round(x.v)+' km/h':'')+(x.d!=null?' · del '+desde(x.d):'')+(x.h!=null?'<br>Hora de la ráfaga máxima: '+x.h+' h':'')}
+  else h+='<br><i>'+(cargandoLug?'Consultando el viento…':'Sin dato de viento por ahora')+'</i>';
+  if(l.nota)h+='<br>'+esc(l.nota);
+  if(l.aprox)h+='<br><i>Ubicación aproximada: verificala antes de ir.</i>';
+  return h+'<br><a href="https://www.google.com/maps/search/?api=1&query='+l.lat+','+l.lon+'" target="_blank" rel="noopener">Cómo llegar</a>';
+}
+function pintarLug(){
+  capaLug.clearLayers();
+  lugVisibles().forEach(function(l){
+    var x=vistaLug(l), k=x?color(x.g):'', t=nomTipo(l.t);
+    var m=L.marker([l.lat,l.lon],{icon:L.divIcon({className:'',html:'<div class="lug '+k+'" title="'+esc(l.n)+'">'+t.ic+'</div>',iconSize:[24,24],iconAnchor:[12,12]}),zIndexOffset:-500,keyboard:false});
+    m.bindPopup(popupLug(l)); m.addTo(capaLug);
+  });
+}
+function traerLug(){
+  var vis=lugVisibles(); if(!vis.length)return;
+  if(cargandoLug){pendLug=true;return}
+  cargandoLug=true;
+  var u=CFG.apiClima+'?latitude='+vis.map(function(l){return l.lat}).join(',')+'&longitude='+vis.map(function(l){return l.lon}).join(',')+'&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&forecast_days='+(CFG.diasAdelante+1)+'&wind_speed_unit=kmh&timezone=America%2FArgentina%2FBuenos_Aires';
+  var ctl=new AbortController(), to=setTimeout(function(){ctl.abort()},20000);
+  fetch(u,{signal:ctl.signal,cache:'no-store'}).then(function(r){clearTimeout(to);if(!r.ok)throw new Error('http '+r.status);return r.json()}).then(function(j){
+    var arr=Array.isArray(j)?j:[j];
+    arr.forEach(function(x,i){var l=vis[i],c=x&&x.current; if(!l||!c)return;
+      var g=+c.wind_gusts_10m,v=+c.wind_speed_10m,d=+c.wind_direction_10m; if(!isFinite(g))return;
+      datosLug[l.i]={g:g,v:isFinite(v)?v:null,d:isFinite(d)?d:null,f:pronostico(x.hourly)}});
+  }).catch(function(){clearTimeout(to)}).then(function(){cargandoLug=false;pintarLug();if(pendLug){pendLug=false;traerLug()}});
+}
+function pintarCapasCfg(){
+  $('capasCfg').innerHTML=TIPOS.map(function(t){var n=LUG.filter(function(l){return l.t===t.id}).length;
+    return '<button class="sw" role="switch" data-t="'+t.id+'" aria-checked="'+(!!cfg.capas[t.id])+'"><span class="ic">'+t.ic+'</span><span class="tx"><b>'+esc(t.n)+'</b><small>'+esc(t.d)+' · '+n+' lugares</small></span><span class="pil"></span></button>'}).join('');
+}
+$('capasCfg').addEventListener('click',function(e){
+  var b=e.target.closest('.sw'); if(!b)return;
+  cfg.capas[b.dataset.t]=!cfg.capas[b.dataset.t]; guardarCfg(cfg); pintarCapasCfg(); pintarLug(); traerLug(); reiniciarVuelta();
+});
 
 /* ---------- pantalla ---------- */
 var dia=0; // 0 = ahora, 1 = mañana, 2 = pasado
@@ -999,6 +1076,7 @@ function pintar(){
     }
     m.bindPopup(popup(l)); m.addTo(capa); marcas[l.n]=m;
   });
+  pintarLug();
 }
 $('lista').addEventListener('click',function(e){
   var b=e.target.closest('.fila'); if(!b)return;
@@ -1066,7 +1144,7 @@ function prevBarra(){
   if(!(y>0&&r>y)){$('barraPrev').innerHTML='';return}
   $('barraPrev').innerHTML='<i style="background:var(--g);width:'+(y/tot*100)+'%"></i><i style="background:var(--y);width:'+((r-y)/tot*100)+'%"></i><i style="background:var(--r);flex:1"></i>';
 }
-function abrirCfg(){$('inY').value=cfg.y;$('inR').value=cfg.r;$('errCampos').textContent='';prevBarra();$('ajustes').classList.add('on')}
+function abrirCfg(){pintarCapasCfg();$('inY').value=cfg.y;$('inR').value=cfg.r;$('errCampos').textContent='';prevBarra();$('ajustes').classList.add('on')}
 function cerrarCfg(){$('ajustes').classList.remove('on')}
 $('btnCfg').addEventListener('click',abrirCfg);
 $('btnCerrar').addEventListener('click',cerrarCfg);
@@ -1088,7 +1166,7 @@ actualizar();
 setInterval(function(){if(!document.hidden)actualizar()},CFG.refrescoMin*60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&(!datos||Date.now()-datos.hora>CFG.refrescoMin*60000))actualizar()});
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
-window.__winds={pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
+window.__winds={lugares:LUG,capas:function(){return cfg.capas},pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
 })();
 </script>
 </body>
