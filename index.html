@@ -2,7 +2,11 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.6.2 (beta) · Fecha: 11/12/2026
+ Versión: 1.7.0 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.7.0
+  · El tema claro/oscuro se elige en Ajustes (Claro / Oscuro / Automático según el celular); se sacó el botón 🌓 del encabezado.
+  · La V del nombre es roja con borde blanco grueso.
 
  CAMBIOS 1.6.2
   · Al abrir la app se intenta arrancar el viento solo. Si el navegador lo bloquea, aparece un aviso chico
@@ -749,13 +753,12 @@ svg.leaflet-image-layer.leaflet-interactive path {
 html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 body{padding-bottom:env(safe-area-inset-bottom)}
 header{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
-.logo{font-weight:800;font-size:22px;letter-spacing:.5px}.logo b{color:var(--acc)}
+.logo{font-weight:800;font-size:22px;letter-spacing:.5px}.logo b{color:var(--acc)}.logo b.v{color:#e11d2e;-webkit-text-stroke:5px #fff;paint-order:stroke fill;text-shadow:0 0 1px rgba(0,0,0,.35)}[data-theme=light] .logo b.v{filter:drop-shadow(0 0 1px rgba(15,27,51,.7))}
 header .sp{flex:1}
 #cielo{flex:1;position:relative;height:44px;min-width:0;pointer-events:none}
 .vuelo{position:absolute;left:0;top:0;will-change:transform;transform-origin:50% 50%}
 .vuelo svg{display:block;width:100%;height:100%;overflow:visible}
 [data-theme=light] .vuelo svg{filter:drop-shadow(0 0 .6px #0f1b33) drop-shadow(0 0 .6px #0f1b33) drop-shadow(0 0 .6px #0f1b33)}
-@media (max-width:560px){#btnTema{display:none}}
 .ib{border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;min-width:44px;height:44px;font-size:20px;cursor:pointer}
 .ib:active{transform:scale(.96)}
 .ib.spin{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
@@ -806,6 +809,7 @@ h2{font-size:17px;margin:6px 2px 8px}
 .campo input{width:110px;font-size:22px;font-weight:800;text-align:center;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--txt);padding:10px}
 .campo input:focus{outline:none;border-color:var(--acc)}
 .barra{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0 16px}.barra i{display:block}
+.seg{display:flex;gap:8px;margin-bottom:8px}.seg button{flex:1;border:1px solid var(--line);background:var(--panel2);color:var(--txt);border-radius:12px;padding:11px 6px;font:inherit;font-weight:700;cursor:pointer}.seg button[aria-pressed=true]{background:var(--acc);color:#04202e;border-color:var(--acc)}
 .btns{display:flex;gap:10px;flex-wrap:wrap}
 .btn{flex:1;min-width:120px;border:0;border-radius:12px;padding:13px 14px;font:inherit;font-weight:800;cursor:pointer;background:var(--acc);color:#04202e}
 .btn.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
@@ -820,7 +824,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 </head>
 <body>
 <header>
-  <div class="logo"><b>V</b>-Wi<b>n</b>ds</div>
+  <div class="logo"><b class="v">V</b>-Wi<b>n</b>ds</div>
   <div id="cielo" aria-hidden="true"><div class="vuelo" id="vuelo"><svg viewBox="0 0 84 42" xmlns="http://www.w3.org/2000/svg">
     <g stroke="#aab6c6" stroke-width=".7" stroke-linejoin="round" fill="#fff">
       <path d="M46 20L58.5 1.6L63 2.2L54 21.5Z"/>
@@ -832,7 +836,6 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
     <path d="M60 17.6C64.5 13.6 71 14.4 75.5 21.4L63 21.2Z" fill="#dbe4ee" stroke="#aab6c6" stroke-width=".6" stroke-linejoin="round"/>
     <path d="M47 21.4L54 21.4M24 38.2L40 25.6" stroke="#cfd7e2" stroke-width=".6" fill="none"/>
   </svg></div></div>
-  <button class="ib" id="btnTema" title="Claro / oscuro" aria-label="Cambiar tema">🌓</button>
   <button class="ib" id="btnSon" title="Sonido de viento" aria-label="Sonido de viento" aria-pressed="true">🔊</button>
   <button class="ib" id="btnAct" title="Actualizar" aria-label="Actualizar">⟳</button>
   <button class="ib" id="btnCfg" title="Límites" aria-label="Configurar límites">⚙️</button>
@@ -862,6 +865,9 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
     <h4>Lugares en el mapa</h4>
     <p>Prendé los que quieras ver. Cada lugar muestra el viento de ese sitio y cómo llegar. Se guardan al tocar.</p>
     <div id="capasCfg"></div>
+    <h4>Tema</h4>
+    <p>Elegí cómo se ve la app. "Automático" sigue el modo claro u oscuro del celular. Se guarda al tocar.</p>
+    <div class="seg" id="temaCfg"><button data-t="light" aria-pressed="false">☀️ Claro</button><button data-t="dark" aria-pressed="false">🌙 Oscuro</button><button data-t="auto" aria-pressed="false">📱 Automático</button></div>
     <h4>Sonido y música</h4>
     <p>El viento de fondo es un sonido propio de la app: arranca con el primer toque y se silencia con el botón 🔊 de la barra. «Planeador», de Gustavo Cerati, tiene derechos de autor y no puede ir dentro de la app; escuchala en las plataformas oficiales:</p>
     <div class="btns" style="margin-bottom:14px">
@@ -886,7 +892,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.6.2",
+ "version": "1.7.0",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -1230,10 +1236,15 @@ iconoSon();
 
 /* ---------- botones ---------- */
 $('btnAct').addEventListener('click',actualizar);
-$('btnTema').addEventListener('click',function(){
-  var t=document.documentElement.dataset.theme==='dark'?'light':'dark';
-  document.documentElement.dataset.theme=t; cfg.tema=t; guardarCfg(cfg);
-});
+function aplicarTema(){
+  var t=cfg.tema; if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
+  document.documentElement.dataset.theme=t;
+  var mt=document.querySelector('meta[name=theme-color]'); if(mt)mt.content=t==='light'?'#f2f5fb':'#0b1220';
+  Array.prototype.forEach.call(document.querySelectorAll('#temaCfg button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.t===(cfg.tema==='light'||cfg.tema==='dark'?cfg.tema:'auto')))});
+}
+Array.prototype.forEach.call(document.querySelectorAll('#temaCfg button'),function(b){b.addEventListener('click',function(){cfg.tema=b.dataset.t;guardarCfg(cfg);aplicarTema()})});
+try{matchMedia('(prefers-color-scheme: light)').addEventListener('change',function(){if(cfg.tema!=='light'&&cfg.tema!=='dark')aplicarTema()})}catch(e){}
+aplicarTema();
 function prevBarra(){
   var y=+$('inY').value,r=+$('inR').value,tot=Math.max(r*1.4,y+1)||100;
   if(!(y>0&&r>y)){$('barraPrev').innerHTML='';return}

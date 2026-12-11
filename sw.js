@@ -1,7 +1,7 @@
-/* V-Winds · service worker · v1.6.2 (11/12/2026)
+/* V-Winds · service worker · v1.7.0 (11/12/2026)
    "Red primero": con conexión siempre llega la versión nueva. Solo guarda los archivos propios;
    el viento y el mapa NO se guardan acá (el último dato lo guarda la app con su hora). Subir VERSION en cada cambio. */
-const VERSION = 'winds-v1.6.2';
+const VERSION = 'winds-v1.7.0';
 const SHELL = ['./', './index.html', './manifest.webmanifest', './icons/icon.svg', './icons/icon-192.png', './icons/icon-512.png', './icons/apple-touch-icon.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {
