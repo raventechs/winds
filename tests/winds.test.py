@@ -9,11 +9,29 @@ def check(c,m):
     global ok,mal
     if c: ok+=1
     else: mal+=1; print('  ✗ FALLA:',m)
+def horas():
+    t=[]; 
+    for d in (10,11,12):
+        for h in range(24): t.append(f"2026-12-{d}T{h:02d}:00")
+    return t
 def respuesta(modo):
-    return [{"current":{"time":"2026-12-10T20:00","wind_speed_10m":10+i%20,"wind_gusts_10m":(i*7)%90 if modo=='ok' else 5,"wind_direction_10m":(i*37)%360}} for i in range(N)]
+    T=horas()
+    def pico(i,k): # ráfaga horaria: el máximo de cada día cae a la hora (i+k*5)%24
+        return [ ((i*11+k*13)%100) + (30 if (h%24)==((i+k*5)%24) else 0) for k in [0] for h in range(0)]
+    out=[]
+    for i in range(N):
+        g=[]
+        for idx,t in enumerate(T):
+            dia=idx//24; hh=idx%24
+            base=(i*3+dia*17)%40
+            g.append(base+(60+(i*5+dia*9)%50 if hh==(i+dia*5)%24 else 0))
+        out.append({"current":{"time":"2026-12-10T20:00","wind_speed_10m":10+i%20,"wind_gusts_10m":(i*7)%90 if modo=='ok' else 5,"wind_direction_10m":(i*37)%360},
+                    "hourly":{"time":T,"wind_gusts_10m":g,"wind_speed_10m":[x*0.5 for x in g],"wind_direction_10m":[(i*37+h)%360 for h in range(len(T))]}})
+    return out
 estado={'modo':'ok','falla':False,'llamadas':0}
 with sync_playwright() as p:
     b=p.chromium.launch(); ctx=b.new_context(viewport={'width':390,'height':800}); pg=ctx.new_page()
+    pg.clock.install()
     pg.on('pageerror', lambda e: errs.append(str(e)))
     def route(r):
         u=r.request.url
@@ -58,6 +76,46 @@ with sync_playwright() as p:
     check('No pude traer' in pg.inner_text('#aviso'), 'sin conexión y sin dato: mensaje claro')
     estado['falla']=False; pg.click('#btnAct'); pg.wait_for_timeout(800)
     check(not pg.is_visible('#aviso') and pg.locator('.fila').count()==10, 'al volver la conexión se recupera solo')
+    # v1.1: pronóstico a 2 días
+    estado['modo']='ok'; pg.click('#btnAct'); pg.wait_for_timeout(600)
+    check(pg.locator('#dias button').count()==3 and pg.locator('#dias button:not([disabled])').count()==3, 'selector con Ahora / Mañana / Pasado habilitados')
+    check('11' in pg.inner_text('#dias button >> nth=1') and '12' in pg.inner_text('#dias button >> nth=2'), 'los botones muestran el día de la semana y el número')
+    esp1=pg.evaluate("(()=>{const T=%s;return 0})()" % '1')
+    pg.click('#dias button >> nth=1'); pg.wait_for_timeout(300)
+    check(pg.evaluate("window.__winds.dia()")==1 and 'mañana' in pg.inner_text('#titLista'), 'elegir Mañana cambia el título y el día')
+    top=pg.evaluate("window.__winds.ordenados().slice(0,10)")
+    R=respuesta('ok')
+    def maxdia(i,dia):
+        v=R[i]['hourly']['wind_gusts_10m'][dia*24:(dia+1)*24]; return max(v)
+    esperado=sorted([maxdia(i,1) for i in range(N)],reverse=True)[:10]
+    check([round(x['g']) for x in top]==[round(x) for x in esperado], 'mañana: el top 10 es la ráfaga máxima de las 24 h de cada lugar')
+    check(all(x['h'] is not None for x in top) and 'h' in pg.inner_text('.fila >> nth=0'), 'mañana: muestra la hora de la ráfaga máxima')
+    pg.click('#dias button >> nth=2'); pg.wait_for_timeout(300)
+    top2=pg.evaluate("window.__winds.ordenados().slice(0,10)")
+    esperado2=sorted([maxdia(i,2) for i in range(N)],reverse=True)[:10]
+    check([round(x['g']) for x in top2]==[round(x) for x in esperado2] and 'pasado' in pg.inner_text('#titLista'), 'pasado mañana: top 10 correcto')
+    check(pg.locator('.fila').count()==10 and pg.locator('.pin').count()==10, 'el mapa y la lista siguen con 10 marcadores')
+    pg.click('#dias button >> nth=0'); pg.wait_for_timeout(300)
+    check(pg.evaluate("window.__winds.dia()")==0, 'volver a Ahora')
+    # dato guardado de la versión anterior (sin pronóstico): mañana/pasado deshabilitados
+    pg.evaluate("(()=>{const d=JSON.parse(localStorage.getItem('winds.datos.v1'));d.lugares.forEach(l=>delete l.f);localStorage.setItem('winds.datos.v1',JSON.stringify(d))})()")
+    estado['falla']=True; pg.reload(); pg.wait_for_timeout(5000); estado['falla']=False
+    check(pg.locator('#dias button[disabled]').count()==2 and pg.locator('.fila').count()==10, 'dato viejo sin pronóstico: Ahora funciona y los otros días quedan deshabilitados')
+    pg.click('#btnAct'); pg.wait_for_timeout(800)
+    # vuelta automática del mapa a toda la provincia
+    pg.evaluate("window.__winds.mapa.setView([-38.0,-57.5],11,{animate:false})")
+    pg.evaluate("document.getElementById('map').dispatchEvent(new Event('pointerdown'))")
+    pg.locator('.fila').first.click(); pg.wait_for_timeout(300)
+    pg.clock.fast_forward(20000); pg.wait_for_timeout(200)
+    check(pg.evaluate("window.__winds.mapa.getZoom()")>8, 'a los 20 s sin tocar el mapa sigue donde estaba')
+    pg.evaluate("document.getElementById('map').dispatchEvent(new Event('pointerdown'))")
+    pg.clock.fast_forward(20000); pg.wait_for_timeout(200)
+    check(pg.evaluate("window.__winds.mapa.getZoom()")>8, 'tocar el mapa reinicia los 30 segundos')
+    pg.clock.run_for(15000); pg.wait_for_timeout(2500)
+    z=pg.evaluate("window.__winds.mapa.getZoom()")
+    contiene=pg.evaluate("(()=>{const m=window.__winds.mapa,b=m.getBounds(),p=window.__winds.prov;return b.contains(p.getNorthWest())&&b.contains(p.getSouthEast())})()")
+    check(z<8 and contiene, 'a los 30 s sin tocar vuelve a mostrar toda la provincia')
+    check(pg.locator('.leaflet-popup').count()==0, 'al volver se cierra el cartel abierto')
     # tocar una fila
     pg.locator('.fila').first.click(); pg.wait_for_timeout(1500)
     check(pg.locator('.leaflet-popup').count()==1, 'tocar un lugar de la lista abre su cartel en el mapa')

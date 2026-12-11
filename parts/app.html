@@ -2,7 +2,12 @@
 <!--
 =====================================================================
  WINDS · RavenTechs
- Versión: 1.0.0 (beta) · Fecha: 10/12/2026
+ Versión: 1.1.0 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.1.0
+  · Pronóstico a 2 días: selector Ahora / Mañana / Pasado. Para mañana y pasado muestra, en cada lugar, la ráfaga máxima
+    prevista de las 24 horas del día y a qué hora se espera.
+  · El mapa vuelve solo a la vista de toda la provincia (y cierra el cartel abierto) después de 30 segundos sin tocarlo.
 
  QUÉ HACE
   Mide el viento ahora en unas 70 localidades de la provincia de Buenos Aires, marca en el mapa
@@ -45,6 +50,11 @@ header .sp{flex:1}
 .ib:active{transform:scale(.96)}
 .ib.spin{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
 main{max-width:900px;margin:0 auto;padding:12px 14px 30px}
+.dias{display:flex;gap:8px;margin-bottom:10px}
+.dias button{flex:1;border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;padding:10px 6px;font:inherit;font-weight:800;cursor:pointer;line-height:1.15}
+.dias button small{display:block;font-weight:600;color:var(--mut);font-size:12px}
+.dias button.on{background:var(--acc);color:#04202e;border-color:var(--acc)}.dias button.on small{color:#0a3a52}
+.dias button:disabled{opacity:.45;cursor:default}
 .estado{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;color:var(--mut);font-size:13px}
 .chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--txt)}
 .dot{width:12px;height:12px;border-radius:50%;display:inline-block}
@@ -98,11 +108,12 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
   <button class="ib" id="btnCfg" title="Límites" aria-label="Configurar límites">⚙️</button>
 </header>
 <main>
+  <div class="dias" id="dias" role="tablist" aria-label="Día a mostrar"></div>
   <div class="estado" id="estado"><span id="hora">Cargando…</span></div>
   <div id="aviso" role="status"></div>
   <div class="estado" id="resumen"></div>
   <div id="map" aria-label="Mapa de la provincia de Buenos Aires con los 10 lugares de más viento"></div>
-  <h2>Los 10 lugares con más viento ahora</h2>
+  <h2 id="titLista">Los 10 lugares con más viento ahora</h2>
   <div id="lista"><div class="vacio">Consultando el viento de la provincia…</div></div>
   <div class="leyenda" id="leyenda"></div>
   <p class="pie">Se ordena por <b>ráfaga máxima</b> de la hora actual (lo que más importa para trabajos en altura, antenas y andamios); la velocidad media figura como dato secundario. Viento a 10 m del suelo, modelo de pronóstico en vivo de Open-Meteo: es una referencia, no reemplaza el parte del Servicio Meteorológico Nacional ni el criterio de quien está en el lugar.</p>
@@ -129,7 +140,9 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.0.0",
+ "version": "1.1.0",
+ "vueltaMapaSeg": 30,
+ "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
  "mapaUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
  "mapaAtrib": "© <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> · datos <a href=\"https://open-meteo.com\" target=\"_blank\" rel=\"noopener\">Open-Meteo</a>",
@@ -170,7 +183,7 @@ function leerDatos(){try{var d=JSON.parse(localStorage.getItem(KDATA)||'null');r
 
 function url(){
   var la=LOC.map(function(l){return l.lat}).join(','), lo=LOC.map(function(l){return l.lon}).join(',');
-  return CFG.apiClima+'?latitude='+la+'&longitude='+lo+'&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=America%2FArgentina%2FBuenos_Aires';
+  return CFG.apiClima+'?latitude='+la+'&longitude='+lo+'&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&hourly=wind_speed_10m,wind_gusts_10m,wind_direction_10m&forecast_days='+(CFG.diasAdelante+1)+'&wind_speed_unit=kmh&timezone=America%2FArgentina%2FBuenos_Aires';
 }
 function pedir(){
   var ctl=new AbortController(), t=setTimeout(function(){ctl.abort()},20000);
@@ -182,9 +195,21 @@ function armar(json){
     var c=x&&x.current, l=LOC[i]; if(!c||!l)return;
     var g=+c.wind_gusts_10m, v=+c.wind_speed_10m, d=+c.wind_direction_10m;
     if(!isFinite(g))return;
-    out.push({n:l.n,lat:l.lat,lon:l.lon,g:g,v:isFinite(v)?v:null,d:isFinite(d)?d:null,t:c.time||null});
+    out.push({n:l.n,lat:l.lat,lon:l.lon,g:g,v:isFinite(v)?v:null,d:isFinite(d)?d:null,t:c.time||null,f:pronostico(x.hourly)});
   });
   return out;
+}
+/* ráfaga máxima de las 24 h de cada día: [{dia:'2026-12-11', g, v, d, h}] (sin el día de hoy, que se muestra con el dato actual) */
+function pronostico(h){
+  if(!h||!h.time||!h.wind_gusts_10m)return[];
+  var porDia={}, orden=[];
+  h.time.forEach(function(t,i){
+    var dia=String(t).slice(0,10), g=+h.wind_gusts_10m[i]; if(!isFinite(g))return;
+    if(!porDia[dia]){porDia[dia]=null;orden.push(dia)}
+    if(!porDia[dia]||g>porDia[dia].g){var v=+(h.wind_speed_10m||[])[i],d=+(h.wind_direction_10m||[])[i];
+      porDia[dia]={dia:dia,g:g,v:isFinite(v)?v:null,d:isFinite(d)?d:null,h:+String(t).slice(11,13)}}
+  });
+  return orden.slice(1,1+CFG.diasAdelante).map(function(k){return porDia[k]}).filter(Boolean);
 }
 function actualizar(){
   if(cargando)return; cargando=true; $('btnAct').classList.add('spin');
@@ -203,27 +228,64 @@ function hhmm(ms){var d=new Date(ms);return ('0'+d.getHours()).slice(-2)+':'+('0
 function avisar(t,err){var a=$('aviso');a.textContent=t;a.className=err?'err':'';a.style.display=t?'block':'none'}
 
 /* ---------- mapa ---------- */
-var map=L.map('map',{zoomControl:true,attributionControl:true,zoomSnap:0.25}).setView([-37.2,-60.4],6.25);
+var map=L.map('map',{zoomControl:true,attributionControl:true,zoomSnap:0.25});
+var PROV=L.latLngBounds(LOC.map(function(l){return[l.lat,l.lon]})).pad(0.06);
+map.fitBounds(PROV);
 map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
 L.tileLayer(CFG.mapaUrl,{maxZoom:12,minZoom:5,attribution:CFG.mapaAtrib,referrerPolicy:'strict-origin-when-cross-origin'}).addTo(map);
 var capa=L.layerGroup().addTo(map), marcas={};
-setTimeout(function(){map.invalidateSize()},300);
+setTimeout(function(){map.invalidateSize();map.fitBounds(PROV)},300);
+/* Vuelta automática a toda la provincia: CFG.vueltaMapaSeg segundos sin que nadie toque el mapa o la lista */
+var tVuelta=null;
+function volverAProvincia(){map.closePopup();map.flyToBounds(PROV,{duration:1.2})}
+function reiniciarVuelta(){clearTimeout(tVuelta);tVuelta=setTimeout(volverAProvincia,CFG.vueltaMapaSeg*1000)}
+['pointerdown','touchstart','wheel','keydown'].forEach(function(ev){
+  $('map').addEventListener(ev,reiniciarVuelta,{passive:true});
+});
+reiniciarVuelta();
 
 function popup(l){
-  return '<b>'+esc(l.n)+'</b><br>Ráfaga: <b>'+Math.round(l.g)+' km/h</b>'+(l.v!=null?'<br>Viento medio: '+Math.round(l.v)+' km/h':'')+(l.d!=null?'<br>Del '+desde(l.d):'');
+  return '<b>'+esc(l.n)+'</b><br>'+(l.h!=null?'Ráfaga máxima prevista':'Ráfaga')+': <b>'+Math.round(l.g)+' km/h</b>'+(l.v!=null?'<br>Viento medio: '+Math.round(l.v)+' km/h':'')+(l.d!=null?'<br>Del '+desde(l.d):'')+(l.h!=null?'<br>Hora de la ráfaga máxima: '+l.h+' h':'');
 }
 
 /* ---------- pantalla ---------- */
-function ordenados(){return datos?datos.lugares.slice().sort(function(a,b){return b.g-a.g}):[]}
+var dia=0; // 0 = ahora, 1 = mañana, 2 = pasado
+var SEM=['dom','lun','mar','mié','jue','vie','sáb'];
+function etqDia(k){
+  if(k===0)return{t:'Ahora',s:'en vivo'};
+  var f=datos&&datos.lugares[0]&&datos.lugares[0].f&&datos.lugares[0].f[k-1];
+  var nom=k===1?'Mañana':'Pasado';
+  if(!f)return{t:nom,s:'sin datos'};
+  var dt=new Date(f.dia+'T12:00:00'); return{t:nom,s:SEM[dt.getDay()]+' '+dt.getDate()}
+}
+function vista(l){ // dato del lugar según el día elegido
+  if(dia===0)return{g:l.g,v:l.v,d:l.d,h:null};
+  var f=l.f&&l.f[dia-1]; return f?{g:f.g,v:f.v,d:f.d,h:f.h}:null;
+}
+function hayDia(k){return k===0||!!(datos&&datos.lugares.length&&datos.lugares.every(function(l){return l.f&&l.f[k-1]}))}
+function ordenados(){
+  if(!datos)return[];
+  var a=[]; datos.lugares.forEach(function(l){var x=vista(l); if(x)a.push({n:l.n,lat:l.lat,lon:l.lon,g:x.g,v:x.v,d:x.d,h:x.h})});
+  return a.sort(function(a,b){return b.g-a.g});
+}
+function pintarDias(){
+  var h='';
+  for(var k=0;k<=CFG.diasAdelante;k++){var e=etqDia(k);h+='<button data-k="'+k+'" role="tab" aria-selected="'+(k===dia)+'" class="'+(k===dia?'on':'')+'"'+(hayDia(k)?'':' disabled')+'>'+e.t+'<small>'+esc(e.s)+'</small></button>'}
+  $('dias').innerHTML=h;
+}
+$('dias').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.disabled)return;dia=+b.dataset.k;pintar();reiniciarVuelta()});
 function pintar(){
   var tod=ordenados(), top=tod.slice(0,CFG.topN);
-  $('hora').innerHTML=datos?('Actualizado a las <b>'+hhmm(datos.hora)+'</b> · '+tod.length+' localidades'):'Sin datos';
+  if(!hayDia(dia))dia=0;
+  pintarDias();
+  $('hora').innerHTML=datos?('Actualizado a las <b>'+hhmm(datos.hora)+'</b> · '+tod.length+' localidades'+(dia?' · ráfaga máxima prevista del día (24 h)':'')):'Sin datos';
+  $('titLista').textContent=dia===0?'Los 10 lugares con más viento ahora':'Los 10 lugares con más viento '+(dia===1?'mañana':'pasado mañana');
   var c={g:0,y:0,r:0}; tod.forEach(function(l){c[color(l.g)]++});
   $('resumen').innerHTML=datos?'<span class="chip"><span class="dot r"></span>'+c.r+' en rojo</span><span class="chip"><span class="dot y"></span>'+c.y+' en amarillo</span><span class="chip"><span class="dot g"></span>'+c.g+' en verde</span>':'';
   $('leyenda').innerHTML='<span><span class="dot g"></span> menos de '+cfg.y+' km/h</span><span><span class="dot y"></span> '+cfg.y+' a '+(cfg.r-1)+' km/h</span><span><span class="dot r"></span> '+cfg.r+' km/h o más</span><span>(ráfaga)</span>';
   /* lista */
   $('lista').innerHTML=top.length?top.map(function(l,i){var k=color(l.g);
-    return '<button class="fila '+k+'" data-i="'+i+'"><span class="n">'+(i+1)+'</span><span class="nom"><b>'+esc(l.n)+'</b><small>'+(l.v!=null?'media '+Math.round(l.v)+' km/h':'')+(l.d!=null?' · del '+desde(l.d)+' <span class="flecha" style="transform:rotate('+Math.round(l.d+180)+'deg)">↑</span>':'')+'</small></span><span class="val">'+Math.round(l.g)+'<small>km/h ráfaga</small></span></button>'}).join(''):'<div class="vacio">'+(cargando?'Consultando el viento de la provincia…':'Sin datos todavía.')+'</div>';
+    return '<button class="fila '+k+'" data-i="'+i+'"><span class="n">'+(i+1)+'</span><span class="nom"><b>'+esc(l.n)+'</b><small>'+(l.v!=null?'media '+Math.round(l.v)+' km/h':'')+(l.d!=null?' · del '+desde(l.d)+' <span class="flecha" style="transform:rotate('+Math.round(l.d+180)+'deg)">↑</span>':'')+'</small></span><span class="val">'+Math.round(l.g)+'<small>km/h ráfaga'+(l.h!=null?' · '+l.h+' h':'')+'</small></span></button>'}).join(''):'<div class="vacio">'+(cargando?'Consultando el viento de la provincia…':'Sin datos todavía.')+'</div>';
   /* mapa */
   capa.clearLayers(); marcas={};
   tod.forEach(function(l,i){
@@ -239,6 +301,7 @@ function pintar(){
 $('lista').addEventListener('click',function(e){
   var b=e.target.closest('.fila'); if(!b)return;
   var l=ordenados()[+b.dataset.i]; if(!l)return;
+  reiniciarVuelta();
   window.scrollTo({top:0,behavior:'smooth'});
   map.flyTo([l.lat,l.lon],Math.max(map.getZoom(),9),{duration:.8});
   setTimeout(function(){var m=marcas[l.n]; if(m)m.openPopup()},900);
@@ -277,7 +340,7 @@ actualizar();
 setInterval(function(){if(!document.hidden)actualizar()},CFG.refrescoMin*60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&(!datos||Date.now()-datos.hora>CFG.refrescoMin*60000))actualizar()});
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
-window.__winds={color:color,cfg:function(){return cfg},ordenados:ordenados};
+window.__winds={color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
 })();
 </script>
 </body>
