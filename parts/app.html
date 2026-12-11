@@ -1,0 +1,284 @@
+<!doctype html>
+<!--
+=====================================================================
+ WINDS · RavenTechs
+ Versión: 1.0.0 (beta) · Fecha: 10/12/2026
+
+ QUÉ HACE
+  Mide el viento ahora en unas 70 localidades de la provincia de Buenos Aires, marca en el mapa
+  los 10 lugares con más ráfaga y los pinta en verde / amarillo / rojo según los límites que
+  configure el usuario (solo viento, nada de lluvia ni temperatura).
+
+ CAMBIOS 1.0.0
+  · Primera versión, basada en el mapa y los datos de Clima para Instaladores (Open-Meteo + OpenStreetMap).
+  · Orden por ráfaga máxima; velocidad media y dirección como dato secundario.
+  · Límites amarillo y rojo en km/h, se guardan en el celular (de fábrica 30 y 50).
+  · Último dato guardado: si no hay conexión muestra el último con su hora.
+
+ DATOS: Open-Meteo (modelo en vivo, se actualiza cada ~15 min). Mapa © OpenStreetMap. Sin claves, sin cuentas, sin servidor.
+ Versión: subirla junto con VERSION en sw.js
+=====================================================================
+-->
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1220">
+<title>Winds · vientos de Buenos Aires</title>
+<meta name="description" content="Los 10 lugares con más viento ahora en la provincia de Buenos Aires.">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<style>
+{{LEAFLET_CSS}}
+</style>
+<style>
+:root{--bg:#0b1220;--panel:#121c30;--panel2:#1a2742;--txt:#e8eefc;--mut:#93a4c4;--line:#243456;--g:#22c55e;--y:#f5b50a;--r:#ef4444;--acc:#38bdf8}
+[data-theme=light]{--bg:#f2f5fb;--panel:#fff;--panel2:#eaf0fb;--txt:#0f1b33;--mut:#51627f;--line:#d3ddf0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding-bottom:env(safe-area-inset-bottom)}
+header{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
+.logo{font-weight:800;font-size:22px;letter-spacing:.5px}.logo b{color:var(--acc)}
+header .sp{flex:1}
+.ib{border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;min-width:44px;height:44px;font-size:20px;cursor:pointer}
+.ib:active{transform:scale(.96)}
+.ib.spin{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
+main{max-width:900px;margin:0 auto;padding:12px 14px 30px}
+.estado{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:10px;color:var(--mut);font-size:13px}
+.chip{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:6px 12px;font-weight:700;font-size:14px;border:1px solid var(--line);background:var(--panel);color:var(--txt)}
+.dot{width:12px;height:12px;border-radius:50%;display:inline-block}
+.dot.g{background:var(--g)}.dot.y{background:var(--y)}.dot.r{background:var(--r)}
+#aviso{display:none;margin:0 0 10px;padding:10px 12px;border-radius:12px;background:#3b2a05;color:#ffd98a;font-size:14px}
+[data-theme=light] #aviso{background:#fff3d1;color:#6b4a00}
+#aviso.err{background:#4a1111;color:#ffb4b4}[data-theme=light] #aviso.err{background:#ffe0e0;color:#7a1111}
+#map{height:46vh;min-height:300px;border-radius:16px;border:1px solid var(--line);overflow:hidden;margin-bottom:14px}
+h2{font-size:17px;margin:6px 2px 8px}
+.fila{display:flex;align-items:center;gap:12px;width:100%;text-align:left;border:1px solid var(--line);border-left-width:8px;background:var(--panel);color:var(--txt);border-radius:14px;padding:10px 12px;margin-bottom:8px;cursor:pointer;font:inherit}
+.fila.g{border-left-color:var(--g)}.fila.y{border-left-color:var(--y)}.fila.r{border-left-color:var(--r)}
+.fila .n{font-weight:800;width:26px;text-align:center;color:var(--mut)}
+.fila .nom{flex:1;min-width:0}.fila .nom b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fila .nom small{color:var(--mut)}
+.fila .val{text-align:right;font-weight:800;font-size:22px;line-height:1}.fila .val small{display:block;font-size:12px;font-weight:600;color:var(--mut);margin-top:3px}
+.flecha{display:inline-block;transition:transform .2s}
+.vacio{padding:24px;text-align:center;color:var(--mut)}
+.leyenda{display:flex;gap:14px;flex-wrap:wrap;margin:10px 2px 0;color:var(--mut);font-size:13px}
+.pin{display:flex;align-items:center;justify-content:center;border-radius:50%;color:#fff;font-weight:800;border:3px solid #fff;box-shadow:0 2px 8px #0008;text-shadow:0 1px 2px #0007}
+.pin.g{background:var(--g)}.pin.y{background:var(--y);color:#2a1d00;text-shadow:none}.pin.r{background:var(--r)}
+.leaflet-popup-content{font:14px/1.35 system-ui,sans-serif;color:#0f1b33}
+.leaflet-control-attribution{font-size:9.5px!important}
+/* ajustes */
+#ajustes{position:fixed;inset:0;z-index:2000;background:#000a;display:none;align-items:flex-end;justify-content:center}
+#ajustes.on{display:flex}
+.hoja{background:var(--panel);width:100%;max-width:520px;border-radius:20px 20px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));max-height:92vh;overflow:auto}
+.hoja h3{margin:0 0 4px;font-size:19px}.hoja p{margin:0 0 14px;color:var(--mut);font-size:14px}
+.campo{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.campo label{flex:1;font-weight:700}.campo label small{display:block;font-weight:500;color:var(--mut)}
+.campo input{width:110px;font-size:22px;font-weight:800;text-align:center;border-radius:12px;border:2px solid var(--line);background:var(--panel2);color:var(--txt);padding:10px}
+.campo input:focus{outline:none;border-color:var(--acc)}
+.barra{display:flex;height:14px;border-radius:7px;overflow:hidden;margin:6px 0 16px}.barra i{display:block}
+.btns{display:flex;gap:10px;flex-wrap:wrap}
+.btn{flex:1;min-width:120px;border:0;border-radius:12px;padding:13px 14px;font:inherit;font-weight:800;cursor:pointer;background:var(--acc);color:#04202e}
+.btn.sec{background:var(--panel2);color:var(--txt);border:1px solid var(--line)}
+#errCampos{color:#ff8a8a;font-size:14px;min-height:20px;margin:0 0 8px}
+.pie{margin-top:18px;color:var(--mut);font-size:12px;line-height:1.5}
+</style>
+<script>
+/* Tema antes de pintar */
+(function(){try{var t=(JSON.parse(localStorage.getItem('winds.v1')||'{}')).tema||'auto';
+if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='dark'}})();
+</script>
+</head>
+<body>
+<header>
+  <div class="logo">Wi<b>n</b>ds</div>
+  <div class="sp"></div>
+  <button class="ib" id="btnTema" title="Claro / oscuro" aria-label="Cambiar tema">🌓</button>
+  <button class="ib" id="btnAct" title="Actualizar" aria-label="Actualizar">⟳</button>
+  <button class="ib" id="btnCfg" title="Límites" aria-label="Configurar límites">⚙️</button>
+</header>
+<main>
+  <div class="estado" id="estado"><span id="hora">Cargando…</span></div>
+  <div id="aviso" role="status"></div>
+  <div class="estado" id="resumen"></div>
+  <div id="map" aria-label="Mapa de la provincia de Buenos Aires con los 10 lugares de más viento"></div>
+  <h2>Los 10 lugares con más viento ahora</h2>
+  <div id="lista"><div class="vacio">Consultando el viento de la provincia…</div></div>
+  <div class="leyenda" id="leyenda"></div>
+  <p class="pie">Se ordena por <b>ráfaga máxima</b> de la hora actual (lo que más importa para trabajos en altura, antenas y andamios); la velocidad media figura como dato secundario. Viento a 10 m del suelo, modelo de pronóstico en vivo de Open-Meteo: es una referencia, no reemplaza el parte del Servicio Meteorológico Nacional ni el criterio de quien está en el lugar.</p>
+</main>
+
+<div id="ajustes" role="dialog" aria-modal="true" aria-label="Límites de viento">
+  <div class="hoja">
+    <h3>Límites de viento</h3>
+    <p>La ráfaga en km/h que pinta cada color. Se guardan en este celular.</p>
+    <div class="barra" id="barraPrev"></div>
+    <div class="campo"><label><span class="dot y"></span> Amarillo desde<small>precaución</small></label><input id="inY" type="number" inputmode="numeric" min="1" max="200" step="1"> <span>km/h</span></div>
+    <div class="campo"><label><span class="dot r"></span> Rojo desde<small>no trabajar / peligro</small></label><input id="inR" type="number" inputmode="numeric" min="2" max="250" step="1"> <span>km/h</span></div>
+    <div class="campo" style="margin-bottom:6px"><label><span class="dot g"></span> Verde<small>por debajo del amarillo</small></label></div>
+    <p id="errCampos"></p>
+    <div class="btns">
+      <button class="btn" id="btnGuardar">Guardar</button>
+      <button class="btn sec" id="btnFabrica">Valores de fábrica</button>
+      <button class="btn sec" id="btnCerrar">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+{{LEAFLET_JS}}
+
+<script type="application/json" id="appConfig">
+{
+ "version": "1.0.0",
+ "apiClima": "https://api.open-meteo.com/v1/forecast",
+ "mapaUrl": "https://tile.openstreetmap.org/{z}/{x}/{y}.png",
+ "mapaAtrib": "© <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">OpenStreetMap</a> · datos <a href=\"https://open-meteo.com\" target=\"_blank\" rel=\"noopener\">Open-Meteo</a>",
+ "limitesFabrica": {"y": 30, "r": 50},
+ "topN": 10,
+ "refrescoMin": 10,
+ "vencePronosticoMin": 90,
+ "localidades": {{LOCALIDADES}}
+}
+</script>
+<script>
+(function(){
+'use strict';
+var CFG=JSON.parse(document.getElementById('appConfig').textContent);
+var LOC=CFG.localidades.map(function(a){return{n:a[0],lat:a[1],lon:a[2]}});
+var KEY='winds.v1', KDATA='winds.datos.v1';
+var $=function(id){return document.getElementById(id)};
+function esc(s){return String(s).replace(/[&<>"']/g,function(c){return{'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+
+/* ---------- ajustes guardados ---------- */
+function leerCfg(){var o={};try{o=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
+  var y=+o.y,r=+o.r; if(!(y>0&&r>y)){y=CFG.limitesFabrica.y;r=CFG.limitesFabrica.r}
+  return{y:y,r:r,tema:o.tema||'auto'}}
+function guardarCfg(c){try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}}
+var cfg=leerCfg();
+
+/* ---------- semáforo ---------- */
+function color(g){return g>=cfg.r?'r':g>=cfg.y?'y':'g'}
+var TXT={g:'Verde',y:'Amarillo',r:'Rojo'};
+var PUNTOS=['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
+function desde(deg){return PUNTOS[Math.round(((deg%360)+360)%360/22.5)%16]}
+
+/* ---------- datos ---------- */
+var datos=null; // {hora:ms, lugares:[{n,lat,lon,g,v,d}]}
+var cargando=false;
+function guardarDatos(d){try{localStorage.setItem(KDATA,JSON.stringify(d))}catch(e){}}
+function leerDatos(){try{var d=JSON.parse(localStorage.getItem(KDATA)||'null');return d&&d.lugares&&d.lugares.length?d:null}catch(e){return null}}
+
+function url(){
+  var la=LOC.map(function(l){return l.lat}).join(','), lo=LOC.map(function(l){return l.lon}).join(',');
+  return CFG.apiClima+'?latitude='+la+'&longitude='+lo+'&current=wind_speed_10m,wind_gusts_10m,wind_direction_10m&wind_speed_unit=kmh&timezone=America%2FArgentina%2FBuenos_Aires';
+}
+function pedir(){
+  var ctl=new AbortController(), t=setTimeout(function(){ctl.abort()},20000);
+  return fetch(url(),{signal:ctl.signal,cache:'no-store'}).then(function(r){clearTimeout(t);if(!r.ok)throw new Error('http '+r.status);return r.json()}).catch(function(e){clearTimeout(t);throw e});
+}
+function armar(json){
+  var arr=Array.isArray(json)?json:[json], out=[];
+  arr.forEach(function(x,i){
+    var c=x&&x.current, l=LOC[i]; if(!c||!l)return;
+    var g=+c.wind_gusts_10m, v=+c.wind_speed_10m, d=+c.wind_direction_10m;
+    if(!isFinite(g))return;
+    out.push({n:l.n,lat:l.lat,lon:l.lon,g:g,v:isFinite(v)?v:null,d:isFinite(d)?d:null,t:c.time||null});
+  });
+  return out;
+}
+function actualizar(){
+  if(cargando)return; cargando=true; $('btnAct').classList.add('spin');
+  var intento=function(n){return pedir().catch(function(e){if(n<1)return new Promise(function(ok){setTimeout(ok,1500)}).then(function(){return intento(n+1)});throw e})};
+  intento(0).then(function(j){
+    var lugares=armar(j);
+    if(lugares.length<LOC.length/2)throw new Error('respuesta incompleta');
+    datos={hora:Date.now(),lugares:lugares}; guardarDatos(datos); avisar('');
+  }).catch(function(){
+    if(!datos)datos=leerDatos();
+    if(datos)avisar('Sin conexión con el servicio de viento: se muestra el último dato guardado ('+hhmm(datos.hora)+'). Probá actualizar en un rato.',false);
+    else avisar('No pude traer el viento. Revisá tu conexión y tocá ⟳.',true);
+  }).then(function(){cargando=false;$('btnAct').classList.remove('spin');pintar()});
+}
+function hhmm(ms){var d=new Date(ms);return ('0'+d.getHours()).slice(-2)+':'+('0'+d.getMinutes()).slice(-2)}
+function avisar(t,err){var a=$('aviso');a.textContent=t;a.className=err?'err':'';a.style.display=t?'block':'none'}
+
+/* ---------- mapa ---------- */
+var map=L.map('map',{zoomControl:true,attributionControl:true,zoomSnap:0.25}).setView([-37.2,-60.4],6.25);
+map.attributionControl.setPrefix('<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+L.tileLayer(CFG.mapaUrl,{maxZoom:12,minZoom:5,attribution:CFG.mapaAtrib,referrerPolicy:'strict-origin-when-cross-origin'}).addTo(map);
+var capa=L.layerGroup().addTo(map), marcas={};
+setTimeout(function(){map.invalidateSize()},300);
+
+function popup(l){
+  return '<b>'+esc(l.n)+'</b><br>Ráfaga: <b>'+Math.round(l.g)+' km/h</b>'+(l.v!=null?'<br>Viento medio: '+Math.round(l.v)+' km/h':'')+(l.d!=null?'<br>Del '+desde(l.d):'');
+}
+
+/* ---------- pantalla ---------- */
+function ordenados(){return datos?datos.lugares.slice().sort(function(a,b){return b.g-a.g}):[]}
+function pintar(){
+  var tod=ordenados(), top=tod.slice(0,CFG.topN);
+  $('hora').innerHTML=datos?('Actualizado a las <b>'+hhmm(datos.hora)+'</b> · '+tod.length+' localidades'):'Sin datos';
+  var c={g:0,y:0,r:0}; tod.forEach(function(l){c[color(l.g)]++});
+  $('resumen').innerHTML=datos?'<span class="chip"><span class="dot r"></span>'+c.r+' en rojo</span><span class="chip"><span class="dot y"></span>'+c.y+' en amarillo</span><span class="chip"><span class="dot g"></span>'+c.g+' en verde</span>':'';
+  $('leyenda').innerHTML='<span><span class="dot g"></span> menos de '+cfg.y+' km/h</span><span><span class="dot y"></span> '+cfg.y+' a '+(cfg.r-1)+' km/h</span><span><span class="dot r"></span> '+cfg.r+' km/h o más</span><span>(ráfaga)</span>';
+  /* lista */
+  $('lista').innerHTML=top.length?top.map(function(l,i){var k=color(l.g);
+    return '<button class="fila '+k+'" data-i="'+i+'"><span class="n">'+(i+1)+'</span><span class="nom"><b>'+esc(l.n)+'</b><small>'+(l.v!=null?'media '+Math.round(l.v)+' km/h':'')+(l.d!=null?' · del '+desde(l.d)+' <span class="flecha" style="transform:rotate('+Math.round(l.d+180)+'deg)">↑</span>':'')+'</small></span><span class="val">'+Math.round(l.g)+'<small>km/h ráfaga</small></span></button>'}).join(''):'<div class="vacio">'+(cargando?'Consultando el viento de la provincia…':'Sin datos todavía.')+'</div>';
+  /* mapa */
+  capa.clearLayers(); marcas={};
+  tod.forEach(function(l,i){
+    var k=color(l.g), esTop=i<CFG.topN, m;
+    if(esTop){
+      m=L.marker([l.lat,l.lon],{icon:L.divIcon({className:'',html:'<div class="pin '+k+'" style="width:34px;height:34px;font-size:15px">'+(i+1)+'</div>',iconSize:[34,34],iconAnchor:[17,17]}),zIndexOffset:1000-i,keyboard:false});
+    }else{
+      m=L.circleMarker([l.lat,l.lon],{radius:6,weight:2,color:'#fff',fillColor:k==='r'?'#ef4444':k==='y'?'#f5b50a':'#22c55e',fillOpacity:.9});
+    }
+    m.bindPopup(popup(l)); m.addTo(capa); marcas[l.n]=m;
+  });
+}
+$('lista').addEventListener('click',function(e){
+  var b=e.target.closest('.fila'); if(!b)return;
+  var l=ordenados()[+b.dataset.i]; if(!l)return;
+  window.scrollTo({top:0,behavior:'smooth'});
+  map.flyTo([l.lat,l.lon],Math.max(map.getZoom(),9),{duration:.8});
+  setTimeout(function(){var m=marcas[l.n]; if(m)m.openPopup()},900);
+});
+
+/* ---------- botones ---------- */
+$('btnAct').addEventListener('click',actualizar);
+$('btnTema').addEventListener('click',function(){
+  var t=document.documentElement.dataset.theme==='dark'?'light':'dark';
+  document.documentElement.dataset.theme=t; cfg.tema=t; guardarCfg(cfg);
+});
+function prevBarra(){
+  var y=+$('inY').value,r=+$('inR').value,tot=Math.max(r*1.4,y+1)||100;
+  if(!(y>0&&r>y)){$('barraPrev').innerHTML='';return}
+  $('barraPrev').innerHTML='<i style="background:var(--g);width:'+(y/tot*100)+'%"></i><i style="background:var(--y);width:'+((r-y)/tot*100)+'%"></i><i style="background:var(--r);flex:1"></i>';
+}
+function abrirCfg(){$('inY').value=cfg.y;$('inR').value=cfg.r;$('errCampos').textContent='';prevBarra();$('ajustes').classList.add('on')}
+function cerrarCfg(){$('ajustes').classList.remove('on')}
+$('btnCfg').addEventListener('click',abrirCfg);
+$('btnCerrar').addEventListener('click',cerrarCfg);
+$('ajustes').addEventListener('click',function(e){if(e.target===$('ajustes'))cerrarCfg()});
+$('inY').addEventListener('input',prevBarra);$('inR').addEventListener('input',prevBarra);
+$('btnFabrica').addEventListener('click',function(){$('inY').value=CFG.limitesFabrica.y;$('inR').value=CFG.limitesFabrica.r;$('errCampos').textContent='';prevBarra()});
+$('btnGuardar').addEventListener('click',function(){
+  var y=Math.round(+$('inY').value),r=Math.round(+$('inR').value);
+  if(!(y>=1&&r<=250)){$('errCampos').textContent='Poné números de km/h entre 1 y 250.';return}
+  if(!(r>y)){$('errCampos').textContent='El rojo tiene que ser mayor que el amarillo.';return}
+  cfg.y=y;cfg.r=r;guardarCfg(cfg);cerrarCfg();pintar();
+});
+document.addEventListener('keydown',function(e){if(e.key==='Escape')cerrarCfg()});
+
+/* ---------- arranque ---------- */
+datos=leerDatos();
+if(datos&&Date.now()-datos.hora<CFG.vencePronosticoMin*60000)pintar();
+actualizar();
+setInterval(function(){if(!document.hidden)actualizar()},CFG.refrescoMin*60000);
+document.addEventListener('visibilitychange',function(){if(!document.hidden&&(!datos||Date.now()-datos.hora>CFG.refrescoMin*60000))actualizar()});
+if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
+window.__winds={color:color,cfg:function(){return cfg},ordenados:ordenados};
+})();
+</script>
+</body>
+</html>
