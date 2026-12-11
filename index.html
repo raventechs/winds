@@ -2,7 +2,10 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.7.0 (beta) · Fecha: 11/12/2026
+ Versión: 1.7.1 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.7.1
+  · La V roja con borde se achicó para que, con el borde, mida lo mismo que el resto de las letras del nombre.
 
  CAMBIOS 1.7.0
   · El tema claro/oscuro se elige en Ajustes (Claro / Oscuro / Automático según el celular); se sacó el botón 🌓 del encabezado.
@@ -753,7 +756,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 html,body{margin:0;background:var(--bg);color:var(--txt);font:16px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
 body{padding-bottom:env(safe-area-inset-bottom)}
 header{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
-.logo{font-weight:800;font-size:22px;letter-spacing:.5px}.logo b{color:var(--acc)}.logo b.v{color:#e11d2e;-webkit-text-stroke:5px #fff;paint-order:stroke fill;text-shadow:0 0 1px rgba(0,0,0,.35)}[data-theme=light] .logo b.v{filter:drop-shadow(0 0 1px rgba(15,27,51,.7))}
+.logo{font-weight:800;font-size:22px;letter-spacing:.5px}.logo b{color:var(--acc)}.logo b.v{font-size:17px;margin:0 2px 0 1px;color:#e11d2e;-webkit-text-stroke:5px #fff;paint-order:stroke fill;text-shadow:0 0 1px rgba(0,0,0,.35)}[data-theme=light] .logo b.v{filter:drop-shadow(0 0 1px rgba(15,27,51,.7))}
 header .sp{flex:1}
 #cielo{flex:1;position:relative;height:44px;min-width:0;pointer-events:none}
 .vuelo{position:absolute;left:0;top:0;will-change:transform;transform-origin:50% 50%}
@@ -892,7 +895,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.7.0",
+ "version": "1.7.1",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
