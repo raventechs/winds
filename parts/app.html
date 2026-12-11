@@ -2,7 +2,14 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.5.0 (beta) · Fecha: 11/12/2026
+ Versión: 1.6.0 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.6.0
+  · Sonido de viento de fondo, generado por la app (sin archivos ni derechos de terceros): arranca con el primer toque en la
+    pantalla (el navegador no permite audio automático) y suena en bucle mientras la app está abierta. Botón 🔊 / 🔇 en la
+    barra para silenciarlo; la elección queda guardada. Se pausa solo cuando la app pasa a segundo plano.
+  · En Ajustes, enlaces oficiales para escuchar «Planeador» de Gustavo Cerati en YouTube y Spotify (la canción tiene
+    derechos de autor y no se incluye dentro de la app).
 
  CAMBIOS 1.5.0
   · Nuevo en Ajustes: "Lugares en el mapa" con 4 filtros para aeronáutica y deportes de viento: aeródromos y aeroclubes,
@@ -156,6 +163,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
     <path d="M47 21.4L54 21.4M24 38.2L40 25.6" stroke="#cfd7e2" stroke-width=".6" fill="none"/>
   </svg></div></div>
   <button class="ib" id="btnTema" title="Claro / oscuro" aria-label="Cambiar tema">🌓</button>
+  <button class="ib" id="btnSon" title="Sonido de viento" aria-label="Sonido de viento" aria-pressed="true">🔊</button>
   <button class="ib" id="btnAct" title="Actualizar" aria-label="Actualizar">⟳</button>
   <button class="ib" id="btnCfg" title="Límites" aria-label="Configurar límites">⚙️</button>
 </header>
@@ -184,6 +192,12 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
     <h4>Lugares en el mapa</h4>
     <p>Prendé los que quieras ver. Cada lugar muestra el viento de ese sitio y cómo llegar. Se guardan al tocar.</p>
     <div id="capasCfg"></div>
+    <h4>Sonido y música</h4>
+    <p>El viento de fondo es un sonido propio de la app: arranca con el primer toque y se silencia con el botón 🔊 de la barra. «Planeador», de Gustavo Cerati, tiene derechos de autor y no puede ir dentro de la app; escuchala en las plataformas oficiales:</p>
+    <div class="btns" style="margin-bottom:14px">
+      <a class="btn sec" id="lnkYt" href="https://www.youtube.com/results?search_query=Gustavo+Cerati+Planeador" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">▶ YouTube</a>
+      <a class="btn sec" id="lnkSp" href="https://open.spotify.com/search/Gustavo%20Cerati%20Planeador" target="_blank" rel="noopener" style="text-decoration:none;text-align:center">♫ Spotify</a>
+    </div>
     <div class="btns">
       <button class="btn" id="btnGuardar">Guardar</button>
       <button class="btn sec" id="btnFabrica">Valores de fábrica</button>
@@ -196,7 +210,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.5.0",
+ "version": "1.6.0",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -230,7 +244,7 @@ var LUG=CFG.lugares.map(function(a,i){return{i:i,t:a[0],n:a[1],lat:a[2],lon:a[3]
 function leerCfg(){var o={};try{o=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   var y=+o.y,r=+o.r; if(!(y>0&&r>y)){y=CFG.limitesFabrica.y;r=CFG.limitesFabrica.r}
   var cp={};TIPOS.forEach(function(t){cp[t.id]=!!(o.capas&&o.capas[t.id])});
-  return{y:y,r:r,tema:o.tema||'auto',capas:cp}}
+  return{y:y,r:r,tema:o.tema||'auto',capas:cp,sonido:o.sonido!==false}}
 function guardarCfg(c){try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}}
 var cfg=leerCfg();
 
@@ -430,6 +444,7 @@ function geometria(){
   var tam=Math.max(26,Math.min(52,W*0.17));
   G.w=tam; G.h=tam*0.5;
   G.R=Math.max(5,Math.min(14,(H-4-G.h)/2));          // radio de cada giro: lo que permite el alto de la barra
+  G.R=Math.max(4,Math.min(G.R,(W/2-G.w/2)/2.4));      // en barras angostas el giro se achica para no pisar los botones
   G.cx=W/2; G.cy=H/2;
   G.D=Math.max(G.R*1.4,W/2-G.w/2-G.R);               // distancia del centro al centro de cada giro
   G.alfa=Math.asin(G.R/G.D);                         // ángulo de las rectas que se cruzan
@@ -466,6 +481,52 @@ geometria();
 if(reduce){dibujar({x:G.cx,y:G.cy,rot:0,sx:1})}else requestAnimationFrame(cuadro);
 addEventListener('resize',geometria);
 
+/* ---------- sonido de viento (generado en el equipo: sin archivos ni derechos de terceros) ---------- */
+var snd={ctx:null,master:null};
+function crearViento(){
+  var AC=window.AudioContext||window.webkitAudioContext; if(!AC)return null;
+  var c=new AC(), sr=c.sampleRate, n=Math.round(sr*8), f=Math.round(sr*1), x=new Float32Array(n+f), last=0, i, pico=0;
+  for(i=0;i<n+f;i++){last=(last+0.02*(Math.random()*2-1))/1.02;x[i]=last;if(Math.abs(last)>pico)pico=Math.abs(last)}
+  var buf=c.createBuffer(1,n,sr), d=buf.getChannelData(0), k=0.8/(pico||1);
+  for(i=0;i<n;i++)d[i]=(i<f?x[i]*(i/f)+x[n+i]*(1-i/f):x[i])*k; // empalme suave para que el bucle no se note
+  var src=c.createBufferSource(); src.buffer=buf; src.loop=true;
+  var lp=c.createBiquadFilter(); lp.type='lowpass'; lp.frequency.value=650; lp.Q.value=0.6;
+  var m=c.createGain(), master=c.createGain(); m.gain.value=0.7; master.gain.value=0;
+  var o1=c.createOscillator(), d1=c.createGain(); o1.frequency.value=0.09; d1.gain.value=320; o1.connect(d1); d1.connect(lp.frequency); // ráfagas: el filtro se abre y se cierra
+  var o2=c.createOscillator(), d2=c.createGain(); o2.frequency.value=0.23; d2.gain.value=0.25; o2.connect(d2); d2.connect(m.gain);
+  src.connect(lp); lp.connect(m); m.connect(master); master.connect(c.destination);
+  src.start(); o1.start(); o2.start();
+  return{ctx:c,master:master};
+}
+function sonidoActivo(){return cfg.sonido!==false}
+function iconoSon(){var b=$('btnSon'),on=sonidoActivo();b.textContent=on?'🔊':'🔇';b.setAttribute('aria-pressed',on?'true':'false');b.title=on?'Silenciar el viento':'Activar el sonido del viento'}
+function subirVolumen(){var t=snd.ctx.currentTime;snd.master.gain.cancelScheduledValues(t);snd.master.gain.setValueAtTime(snd.master.gain.value,t);snd.master.gain.linearRampToValueAtTime(0.32,t+2.5)}
+function arrancarSonido(){
+  if(!sonidoActivo())return;
+  try{
+    if(!snd.ctx){var s=crearViento(); if(!s)return; snd.ctx=s.ctx; snd.master=s.master}
+    var go=function(){subirVolumen()};
+    if(snd.ctx.state!=='running')snd.ctx.resume().then(go,go); else go();
+  }catch(e){}
+}
+function silenciarSonido(){
+  if(!snd.ctx)return;
+  try{var t=snd.ctx.currentTime;snd.master.gain.cancelScheduledValues(t);snd.master.gain.setValueAtTime(snd.master.gain.value,t);snd.master.gain.linearRampToValueAtTime(0,t+0.4);
+    setTimeout(function(){if(!sonidoActivo()&&snd.ctx&&snd.ctx.state==='running')snd.ctx.suspend()},500)}catch(e){}
+}
+$('btnSon').addEventListener('click',function(){cfg.sonido=!sonidoActivo();guardarCfg(cfg);iconoSon();if(sonidoActivo())arrancarSonido();else silenciarSonido()});
+function primerToque(e){
+  if(e.target&&e.target.closest&&e.target.closest('#btnSon'))return;
+  ['pointerdown','keydown','touchend'].forEach(function(ev){document.removeEventListener(ev,primerToque,true)});
+  arrancarSonido();
+}
+['pointerdown','keydown','touchend'].forEach(function(ev){document.addEventListener(ev,primerToque,true)});
+document.addEventListener('visibilitychange',function(){
+  if(!snd.ctx)return;
+  if(document.hidden){try{snd.ctx.suspend()}catch(e){}}else if(sonidoActivo())arrancarSonido();
+});
+iconoSon();
+
 /* ---------- botones ---------- */
 $('btnAct').addEventListener('click',actualizar);
 $('btnTema').addEventListener('click',function(){
@@ -499,7 +560,7 @@ actualizar();
 setInterval(function(){if(!document.hidden)actualizar()},CFG.refrescoMin*60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&(!datos||Date.now()-datos.hora>CFG.refrescoMin*60000))actualizar()});
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
-window.__winds={lugares:LUG,capas:function(){return cfg.capas},pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
+window.__winds={sonido:function(){return{on:sonidoActivo(),estado:snd.ctx?snd.ctx.state:null,vol:snd.master?snd.master.gain.value:null}},lugares:LUG,capas:function(){return cfg.capas},pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
 })();
 </script>
 </body>
