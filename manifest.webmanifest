@@ -1,6 +1,6 @@
 {
-  "name": "Winds · vientos de Buenos Aires",
-  "short_name": "Winds",
+  "name": "V-Winds · vientos de Buenos Aires",
+  "short_name": "V-Winds",
   "description": "Los 10 lugares con más viento ahora en la provincia de Buenos Aires, con semáforo configurable.",
   "lang": "es-AR",
   "start_url": "./",

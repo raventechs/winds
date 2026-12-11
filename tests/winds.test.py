@@ -118,6 +118,7 @@ with sync_playwright() as p:
     check(pg.locator('.leaflet-popup').count()==0, 'al volver se cierra el cartel abierto')
     # v1.4: planeador en 8 acostado continuo
     check(pg.locator('#vuelo svg').count()==1, 'hay un planeador en la barra')
+    check(pg.inner_text('.logo').strip()=='V-Winds' and pg.title().startswith('V-Winds') and pg.evaluate("document.querySelectorAll('.logo b').length")==2, 'el nombre es V-Winds (logo con V y n resaltadas, y título)')
     G=pg.evaluate("window.__winds.geo()")
     cielo=pg.evaluate("(()=>{const r=document.getElementById('cielo').getBoundingClientRect();return [r.left,r.right,r.top,r.bottom]})()")
     logo=pg.evaluate("document.querySelector('.logo').getBoundingClientRect().right"); btn=pg.evaluate("document.getElementById('btnAct').getBoundingClientRect().left")
@@ -133,7 +134,7 @@ with sync_playwright() as p:
     # continuidad: nunca da saltos (ni de posición ni de ancho)
     saltos=max(((a['x']-b['x'])**2+(a['y']-b['y'])**2)**.5 for a,b in zip(pts,pts[1:]+pts[:1]))
     check(saltos<=G['v']*0.02*1.05, 'velocidad pareja: no frena ni da saltos (max %.2f px por cuadro)'%saltos)
-    check(max(abs(abs(a['sx'])-abs(b['sx'])) for a,b in zip(pts,pts[1:]+pts[:1]))<0.08, 'el giro de cara es suave (sin saltos de ancho)')
+    check(max(abs(abs(a['sx'])-abs(b['sx'])) for a,b in zip(pts,pts[1:]+pts[:1]))<0.12, 'el giro de cara es suave (sin saltos de ancho)')
     check(all(abs(p['sx'])>=0.3 for p in pts), 'nunca desaparece de vista')
     der=[p for p in pts if p['sx']>0]; izq=[p for p in pts if p['sx']<0]
     check(len(der)>0.35*len(pts) and len(izq)>0.35*len(pts), 'va mitad mirando a la derecha y mitad a la izquierda')

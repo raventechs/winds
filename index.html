@@ -1,8 +1,12 @@
 <!doctype html>
 <!--
 =====================================================================
- WINDS · RavenTechs
- Versión: 1.4.0 (beta) · Fecha: 11/12/2026
+ V-WINDS · RavenTechs
+ Versión: 1.4.1 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.4.1
+  · La app pasa a llamarse V-Winds (logo con la V y la n en celeste, título, nombre al instalarla y textos).
+    La dirección web, los límites guardados y el último dato NO cambian.
 
  CAMBIOS 1.4.0
   · El planeador ahora vuela un 8 acostado (∞) continuo a lo largo de toda la barra: no frena ni se "da vuelta" de golpe;
@@ -13,11 +17,11 @@
  CAMBIOS 1.3.0
   · Planeador rediseñado en vista 3/4 (alas largas, cabina vidriada, cola en T), blanco con detalles grises suaves.
   · Al llegar a cada extremo hace un loop invertido (hacia abajo, panza hacia el centro del giro), se da vuelta y regresa.
-    Todo el recorrido queda dentro del espacio libre entre la palabra Winds y los botones.
+    Todo el recorrido queda dentro del espacio libre entre la palabra V-Winds y los botones.
   · Animación por JavaScript liviano (un solo elemento); se detiene con la pestaña oculta y con "reducir movimiento".
 
  CAMBIOS 1.2.0
-  · Planeador blanco (sin motor) que vuela de ida y vuelta entre la palabra Winds y los botones de la barra, con leve
+  · Planeador blanco (sin motor) que vuela de ida y vuelta entre la palabra V-Winds y los botones de la barra, con leve
     subida y bajada y giro al llegar a cada extremo. Animación solo por CSS. Se detiene si el equipo pide "reducir movimiento".
 
  CAMBIOS 1.1.0
@@ -45,7 +49,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#0b1220">
-<title>Winds · vientos de Buenos Aires</title>
+<title>V-Winds · vientos de Buenos Aires</title>
 <meta name="description" content="Los 10 lugares con más viento ahora en la provincia de Buenos Aires.">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -783,7 +787,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 </head>
 <body>
 <header>
-  <div class="logo">Wi<b>n</b>ds</div>
+  <div class="logo"><b>V</b>-Wi<b>n</b>ds</div>
   <div id="cielo" aria-hidden="true"><div class="vuelo" id="vuelo"><svg viewBox="0 0 84 42" xmlns="http://www.w3.org/2000/svg">
     <g stroke="#aab6c6" stroke-width=".7" stroke-linejoin="round" fill="#fff">
       <path d="M46 20L58.5 1.6L63 2.2L54 21.5Z"/>
@@ -838,7 +842,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.4.0",
+ "version": "1.4.1",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
