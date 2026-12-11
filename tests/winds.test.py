@@ -116,20 +116,31 @@ with sync_playwright() as p:
     contiene=pg.evaluate("(()=>{const m=window.__winds.mapa,b=m.getBounds(),p=window.__winds.prov;return b.contains(p.getNorthWest())&&b.contains(p.getSouthEast())})()")
     check(z<8 and contiene, 'a los 30 s sin tocar vuelve a mostrar toda la provincia')
     check(pg.locator('.leaflet-popup').count()==0, 'al volver se cierra el cartel abierto')
-    # v1.2: planeador
-    check(pg.locator('#cielo .vuelo svg').count()==1, 'hay un planeador en la barra')
-    check(pg.evaluate("document.querySelectorAll('#cielo .vuelo').length&&document.getAnimations().filter(a=>a.animationName==='vuelo').length")==1, 'la animación de vuelo está corriendo')
-    pg.evaluate("document.getAnimations().forEach(a=>a.pause())")
-    box=lambda sel: pg.evaluate("(s)=>{const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.right]}", sel)
-    cielo=box('#cielo'); logo=box('.logo'); btn=box('#btnTema')
-    check(cielo[0]>=logo[1]-1 and cielo[1]<=btn[0]+1, 'el recorrido va entre la palabra Winds y los botones, sin pisar ninguno')
-    pg.evaluate("document.getAnimations().forEach(a=>{if(a.animationName==='vuelo'){a.currentTime=0}})")
-    p0=box('#cielo .vuelo')
-    pg.evaluate("document.getAnimations().forEach(a=>{if(a.animationName==='vuelo'){a.currentTime=14000*0.46}})")
-    p1=box('#cielo .vuelo')
-    check(abs(p0[0]-cielo[0])<2 and abs(p1[1]-cielo[1])<2, 'llega de un extremo al otro del espacio libre')
-    check(pg.evaluate("getComputedStyle(document.querySelector('.vuelo path')).fill")=='rgb(255, 255, 255)', 'el planeador es blanco')
-    pg.screenshot(path='/tmp/winds-planeador.png', clip={'x':0,'y':0,'width':390,'height':70})
+    # v1.3: planeador con loop invertido
+    check(pg.locator('#vuelo svg').count()==1, 'hay un planeador en la barra')
+    pg.evaluate("window.__glider=window.__winds")
+    G=pg.evaluate("window.__winds.geo()")
+    cielo=pg.evaluate("(()=>{const r=document.getElementById('cielo').getBoundingClientRect();return [r.left,r.right,r.top,r.bottom]})()")
+    logo=pg.evaluate("document.querySelector('.logo').getBoundingClientRect().right"); btn=pg.evaluate("document.getElementById('btnTema').getBoundingClientRect().left")
+    check(cielo[0]>=logo-1 and cielo[1]<=btn+1, 'el recorrido va entre la palabra Winds y los botones')
+    pts=pg.evaluate("(()=>{const g=window.__winds.geo(),o=[];for(let t=0;t<g.cycle;t+=0.02)o.push(window.__winds.pose(t));return o})()")
+    W=cielo[1]-cielo[0]; H=cielo[3]-cielo[2]
+    check(all(p['x']-G['w']/2>=-1 and p['x']+G['w']/2<=W+1 for p in pts), 'en ningún momento se sale por los costados (ni pisa el logo ni los botones)')
+    check(all(p['y']-G['h']/2-2>=-8 and p['y']+G['h']/2+2<=H+8 for p in pts), 'en ningún momento se sale de la barra por arriba o abajo')
+    rots=[p['rot'] for p in pts]
+    check(max(rots)>=539 and min(rots)<=-359, 'hace loops completos de 540° en los dos extremos (uno hacia cada lado)')
+    xs=[p['x'] for p in pts]
+    check(min(xs)<=G['xL']+G['R']+1 and max(xs)>=G['xR']-G['R']-1, 'llega a los dos extremos')
+    ini=pts[0]; check(abs(ini['rot'])<12 and ini['sy']>0.9, 'arranca de pie mirando hacia la derecha')
+    # al empezar y terminar cada loop va de pie en dirección contraria
+    medio=pg.evaluate("window.__winds.pose(window.__winds.geo().cycle/2+0.001)")
+    check(abs(((medio['rot']-180+540)%360)-180)<14 and medio['sy']<-0.9, 'a mitad del ciclo vuela de pie hacia la izquierda')
+    # el loop es "invertido": primero baja
+    loop=pg.evaluate("(()=>{const g=window.__winds.geo();return [window.__winds.pose(g.tLeg+0.05),window.__winds.pose(g.tLeg+g.tLoop/6),window.__winds.pose(g.tLeg+g.tLoop/3)]})()")
+    check(loop[1]['y']>loop[0]['y'] and loop[2]['y']>loop[1]['y'] and 85<loop[1]['rot']<95, 'el loop empieza yendo hacia abajo (invertido), con la nariz hacia abajo')
+    check(pg.evaluate("getComputedStyle(document.querySelector('#vuelo path')).fill")=='rgb(255, 255, 255)', 'el planeador es blanco')
+    pg.clock.run_for(2000); pg.wait_for_timeout(100)
+    check('translate' in pg.evaluate("document.getElementById('vuelo').style.transform"), 'la animación mueve el planeador')
     # tocar una fila
     pg.locator('.fila').first.click(); pg.wait_for_timeout(1500)
     check(pg.locator('.leaflet-popup').count()==1, 'tocar un lugar de la lista abre su cartel en el mapa')

@@ -2,7 +2,13 @@
 <!--
 =====================================================================
  WINDS · RavenTechs
- Versión: 1.2.0 (beta) · Fecha: 11/12/2026
+ Versión: 1.3.0 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.3.0
+  · Planeador rediseñado en vista 3/4 (alas largas, cabina vidriada, cola en T), blanco con detalles grises suaves.
+  · Al llegar a cada extremo hace un loop invertido (hacia abajo, panza hacia el centro del giro), se da vuelta y regresa.
+    Todo el recorrido queda dentro del espacio libre entre la palabra Winds y los botones.
+  · Animación por JavaScript liviano (un solo elemento); se detiene con la pestaña oculta y con "reducir movimiento".
 
  CAMBIOS 1.2.0
   · Planeador blanco (sin motor) que vuela de ida y vuelta entre la palabra Winds y los botones de la barra, con leve
@@ -711,21 +717,10 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 header{position:sticky;top:0;z-index:50;display:flex;align-items:center;gap:10px;padding:calc(10px + env(safe-area-inset-top)) 14px 10px;background:var(--bg);border-bottom:1px solid var(--line)}
 .logo{font-weight:800;font-size:22px;letter-spacing:.5px}.logo b{color:var(--acc)}
 header .sp{flex:1}
-#cielo{flex:1;position:relative;height:44px;min-width:0;overflow:hidden;pointer-events:none}
-.vuelo{position:absolute;top:50%;left:0;width:54px;height:24px;margin-top:-12px;animation:vuelo 14s ease-in-out infinite}
-.vuelo svg{display:block;width:100%;height:100%;overflow:visible;animation:corriente 3.6s ease-in-out infinite}
-.vuelo path{fill:#fff}
+#cielo{flex:1;position:relative;height:44px;min-width:0;pointer-events:none}
+.vuelo{position:absolute;left:0;top:0;will-change:transform;transform-origin:50% 50%}
+.vuelo svg{display:block;width:100%;height:100%;overflow:visible}
 [data-theme=light] .vuelo svg{filter:drop-shadow(0 0 .6px #0f1b33) drop-shadow(0 0 .6px #0f1b33) drop-shadow(0 0 .6px #0f1b33)}
-@keyframes vuelo{
-  0%{left:0;transform:scaleX(1)}
-  46%{left:calc(100% - 54px);transform:scaleX(1)}
-  50%{left:calc(100% - 54px);transform:scaleX(-1)}
-  96%{left:0;transform:scaleX(-1)}
-  100%{left:0;transform:scaleX(1)}}
-@keyframes corriente{
-  0%,100%{transform:translateY(-5px) rotate(-3deg)}
-  50%{transform:translateY(5px) rotate(4deg)}}
-@media (prefers-reduced-motion:reduce){.vuelo,.vuelo svg{animation:none}.vuelo{left:calc(50% - 27px)}}
 .ib{border:1px solid var(--line);background:var(--panel);color:var(--txt);border-radius:12px;min-width:44px;height:44px;font-size:20px;cursor:pointer}
 .ib:active{transform:scale(.96)}
 .ib.spin{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(360deg)}}
@@ -782,13 +777,16 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 <body>
 <header>
   <div class="logo">Wi<b>n</b>ds</div>
-  <div id="cielo" aria-hidden="true"><div class="vuelo"><svg viewBox="0 0 64 24" xmlns="http://www.w3.org/2000/svg">
-    <path d="M3 14.2C14 12.6 40 11.2 61 13.2C44 15.4 15 16.2 3 14.2Z"/>
-    <path d="M44 12.4C46 8.8 52 8.4 56 12.2Z"/>
-    <path d="M6 13.4L2.5 4.6L8.6 4.2L12.5 12.6Z"/>
-    <path d="M4 13.4L1 12L9 11.2L11 13Z"/>
-    <path d="M26 12.2L39 3L43 3.2L35 12.8Z"/>
-    <path d="M23 14L29 22.5L25.5 22.8L12 14.6Z"/>
+  <div id="cielo" aria-hidden="true"><div class="vuelo" id="vuelo"><svg viewBox="0 0 84 42" xmlns="http://www.w3.org/2000/svg">
+    <g stroke="#aab6c6" stroke-width=".7" stroke-linejoin="round" fill="#fff">
+      <path d="M46 20L58.5 1.6L63 2.2L54 21.5Z"/>
+      <path d="M3 17.2C16 15.6 40 15 62 17.4C72 18.6 78 21 81 24C75 27.8 64 28.4 52 27.8C36 27 16 24 3 20Z"/>
+      <path d="M4.5 19L2.5 6.5L9.5 4.5L12.5 17.6Z"/>
+      <path d="M0.8 6.8L11.5 3.2L12.4 5.2L1.8 8.8Z"/>
+      <path d="M46 26L26 40.2L21.5 39L37.5 24.5Z"/>
+    </g>
+    <path d="M60 17.6C64.5 13.6 71 14.4 75.5 21.4L63 21.2Z" fill="#dbe4ee" stroke="#aab6c6" stroke-width=".6" stroke-linejoin="round"/>
+    <path d="M47 21.4L54 21.4M24 38.2L40 25.6" stroke="#cfd7e2" stroke-width=".6" fill="none"/>
   </svg></div></div>
   <button class="ib" id="btnTema" title="Claro / oscuro" aria-label="Cambiar tema">🌓</button>
   <button class="ib" id="btnAct" title="Actualizar" aria-label="Actualizar">⟳</button>
@@ -833,7 +831,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.2.0",
+ "version": "1.3.0",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -1000,6 +998,53 @@ $('lista').addEventListener('click',function(e){
   setTimeout(function(){var m=marcas[l.n]; if(m)m.openPopup()},900);
 });
 
+/* ---------- planeador ---------- */
+/* Recorrido: tramo hacia la derecha (sube con una corriente) -> loop invertido de 540° (hacia abajo) -> medio tonel -> tramo a la izquierda -> loop -> medio tonel.
+   pose(t) es una función pura del tiempo: x,y del centro, rotación y escala vertical; la usa la animación y las pruebas. */
+var G={w:0,h:0,R:0,xL:0,xR:0,y0:0,tLeg:0,tLoop:3.2,tRoll:.55,cycle:0};
+function geometria(){
+  var c=$('cielo'), W=c.clientWidth||100, H=c.clientHeight||44;
+  var tam=Math.max(32,Math.min(64,W*0.3));
+  G.w=tam; G.h=tam*0.5; G.R=Math.max(6,tam*0.2);
+  G.xL=G.w/2+G.R; G.xR=Math.max(G.xL+10,W-G.w/2-G.R);
+  G.y0=H/2-G.R; // nivel alto; el bajo es y0+2R
+  G.tLeg=Math.max(2.4,(G.xR-G.xL)/48);
+  G.cycle=2*(G.tLeg+G.tLoop+G.tRoll);
+  var v=$('vuelo'); v.style.width=G.w+'px'; v.style.height=G.h+'px';
+}
+function suave(u){return u<.5?2*u*u:1-2*(1-u)*(1-u)}
+function pose(t){
+  t=((t%G.cycle)+G.cycle)%G.cycle;
+  var R=G.R, T=Math.PI*2*1.5, dir=1, k=t, lado;
+  var mitad=G.cycle/2; if(t>=mitad){dir=-1;k=t-mitad}
+  var dx=G.xR-G.xL, x,y,rot,sy;
+  if(k<G.tLeg){ // tramo: sube del nivel bajo al alto
+    var u=k/G.tLeg, e=suave(u), bob=Math.sin(u*Math.PI*5)*1.6;
+    x=dir>0?G.xL+dx*u:G.xR-dx*u; y=G.y0+2*R*(1-e)+bob;
+    var pend=-7*Math.sin(Math.PI*u); // nariz apenas arriba mientras sube con la corriente
+    rot=(dir>0?0:180)+(dir>0?1:-1)*(pend+Math.cos(u*Math.PI*5)*2); sy=dir>0?1:-1;
+  }else if(k<G.tLeg+G.tLoop){ // loop invertido (hacia abajo), 540°
+    var f=(k-G.tLeg)/G.tLoop, phi=T*f, cx=dir>0?G.xR:G.xL, cy=G.y0+R;
+    x=cx+dir*R*Math.sin(phi); y=cy-R*Math.cos(phi);
+    rot=dir>0?phi*57.2958:180-phi*57.2958; sy=dir>0?1:-1;
+  }else{ // medio tonel: queda panza arriba y se endereza
+    var r=(k-G.tLeg-G.tLoop)/G.tRoll, e2=suave(r);
+    x=dir>0?G.xR:G.xL; y=G.y0+2*R;
+    rot=dir>0?540:-360; sy=dir>0?(1-2*e2):(-1+2*e2);
+  }
+  return{x:x,y:y,rot:rot,sy:sy};
+}
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches, t0=null;
+function dibujar(ps){
+  $('vuelo').style.transform='translate('+(ps.x-G.w/2).toFixed(2)+'px,'+(ps.y-G.h/2).toFixed(2)+'px) rotate('+ps.rot.toFixed(1)+'deg) scale(1,'+(Math.abs(ps.sy)<.04?.04*Math.sign(ps.sy||1):ps.sy).toFixed(3)+')';
+}
+function cuadro(ts){
+  if(t0===null)t0=ts; dibujar(pose((ts-t0)/1000)); requestAnimationFrame(cuadro);
+}
+geometria();
+if(reduce){var c0=$('cielo').clientWidth/2;dibujar({x:c0,y:G.y0+G.R,rot:0,sy:1})}else requestAnimationFrame(cuadro);
+addEventListener('resize',geometria);
+
 /* ---------- botones ---------- */
 $('btnAct').addEventListener('click',actualizar);
 $('btnTema').addEventListener('click',function(){
@@ -1033,7 +1078,7 @@ actualizar();
 setInterval(function(){if(!document.hidden)actualizar()},CFG.refrescoMin*60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&(!datos||Date.now()-datos.hora>CFG.refrescoMin*60000))actualizar()});
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
-window.__winds={color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
+window.__winds={pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
 })();
 </script>
 </body>
