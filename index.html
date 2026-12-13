@@ -2,7 +2,12 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.8.1 (beta) · Fecha: 11/12/2026
+ Versión: 1.9.0 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.9.0
+  · Capa "Viento animado" (botón 🌬️ sobre el mapa): partículas que fluyen según la dirección del viento, verde/amarillo/rojo según
+    la ráfaga, para el día elegido (Ahora / Mañana / Pasado). Hecha en la app con los datos ya descargados de las 80
+    localidades (sin Windy ni librerías de terceros). Queda guardada la elección.
 
  CAMBIOS 1.8.1
   · Se sacaron las 5 cámaras en vivo: los enlaces estaban caídos. El filtro "Cámaras en vivo" no se muestra mientras no
@@ -807,6 +812,7 @@ h2{font-size:17px;margin:6px 2px 8px}
 .hoja h4{margin:18px 0 6px;font-size:16px}
 .lug{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#0b1220;border:3px solid #7d8aa5;font-size:11px;line-height:1;box-shadow:0 1px 5px #0009}
 .leaflet-popup-content a.vivo{font-weight:800}
+.vctl button{width:34px;height:34px;border:0;background:#fff;color:#222;font-size:17px;cursor:pointer;border-radius:2px}.vctl button.on{background:var(--acc);color:#04202e}
 .lug.g{border-color:var(--g)}.lug.y{border-color:var(--y)}.lug.r{border-color:var(--r)}
 .leaflet-popup-content a{color:#0369a1;font-weight:700}
 .leaflet-popup-content{font:14px/1.35 system-ui,sans-serif;color:#0f1b33}
@@ -904,7 +910,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.8.1",
+ "version": "1.9.0",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -939,7 +945,7 @@ var LUG=CFG.lugares.map(function(a,i){return{i:i,t:a[0],n:a[1],lat:a[2],lon:a[3]
 function leerCfg(){var o={};try{o=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   var y=+o.y,r=+o.r; if(!(y>0&&r>y)){y=CFG.limitesFabrica.y;r=CFG.limitesFabrica.r}
   var cp={};TIPOS.forEach(function(t){cp[t.id]=!!(o.capas&&o.capas[t.id])});
-  return{y:y,r:r,tema:o.tema||'auto',capas:cp,sonido:o.sonido!==false}}
+  return{y:y,r:r,tema:o.tema||'auto',capas:cp,sonido:o.sonido!==false,viento:!!o.viento}}
 function guardarCfg(c){try{localStorage.setItem(KEY,JSON.stringify(c))}catch(e){}}
 var cfg=leerCfg();
 
@@ -1070,6 +1076,58 @@ $('capasCfg').addEventListener('click',function(e){
   cfg.capas[b.dataset.t]=!cfg.capas[b.dataset.t]; guardarCfg(cfg); pintarCapasCfg(); pintarLug(); traerLug(); reiniciarVuelta();
 });
 
+/* ---------- viento animado (partículas sobre el mapa, hechas acá; sin servicios de terceros) ---------- */
+var VV={cv:null,cx:null,w:0,h:0,cell:20,gw:0,gh:0,F:null,P:[],raf:0,col:{g:'#22c55e',y:'#f5b50a',r:'#ef4444'},n:0};
+function vvInit(){
+  if(VV.cv)return;
+  map.createPane('viento'); var pn=map.getPane('viento'); pn.style.zIndex=420; pn.style.pointerEvents='none';
+  VV.cv=document.createElement('canvas'); VV.cv.id='vientoCv'; VV.cv.setAttribute('aria-hidden','true'); pn.appendChild(VV.cv); VV.cx=VV.cv.getContext('2d');
+  var bt=L.control({position:'topright'});
+  bt.onAdd=function(){var d=L.DomUtil.create('div','leaflet-bar vctl'),b=L.DomUtil.create('button','',d);b.id='btnViento';b.type='button';b.textContent='🌬️';b.title='Viento animado';b.setAttribute('aria-label','Viento animado');b.setAttribute('aria-pressed','false');L.DomEvent.disableClickPropagation(d);L.DomEvent.on(b,'click',function(){cfg.viento=!cfg.viento;guardarCfg(cfg);vvAplicar()});return d};
+  bt.addTo(map);
+  map.on('movestart zoomstart',function(){if(VV.cx)VV.cx.clearRect(0,0,VV.w,VV.h);VV.P=[]});
+  map.on('moveend zoomend resize',function(){if(cfg.viento)vvReconstruir()});
+}
+function vvPuntos(){
+  var a=[]; if(!datos)return a;
+  datos.lugares.forEach(function(l){var x=vista(l); if(x&&x.v!=null&&x.d!=null&&isFinite(x.v)&&isFinite(x.d))a.push({lat:l.lat,lon:l.lon,v:x.v,d:x.d,g:x.g})});
+  return a;
+}
+function vvReconstruir(){
+  vvInit(); var sz=map.getSize(); VV.w=sz.x; VV.h=sz.y; VV.cv.width=VV.w; VV.cv.height=VV.h; VV.cv.style.width=VV.w+'px'; VV.cv.style.height=VV.h+'px';
+  L.DomUtil.setPosition(VV.cv,map.containerPointToLayerPoint([0,0]));
+  var st=getComputedStyle(document.documentElement); ['g','y','r'].forEach(function(k){VV.col[k]=st.getPropertyValue('--'+k).trim()||VV.col[k]});
+  var pts=vvPuntos(), C=VV.cell; VV.gw=Math.ceil(VV.w/C); VV.gh=Math.ceil(VV.h/C); VV.F=new Array(VV.gw*VV.gh); VV.n=pts.length;
+  pts.forEach(function(p){var r=p.d*Math.PI/180,s=Math.min(2.6,Math.max(0.3,p.v*0.045));p.fx=-Math.sin(r)*s;p.fy=Math.cos(r)*s;p.c=Math.cos(p.lat*Math.PI/180)});
+  for(var j=0;j<VV.gh;j++)for(var i=0;i<VV.gw;i++){
+    var ll=map.containerPointToLatLng([i*C+C/2,j*C+C/2]), sw=0,sx=0,sy=0,sg=0,dm=1e9;
+    for(var k=0;k<pts.length;k++){var p=pts[k],dx=(p.lon-ll.lng)*p.c,dy=p.lat-ll.lat,d2=dx*dx+dy*dy; if(d2<dm)dm=d2; var w=1/(d2+0.01); sw+=w;sx+=w*p.fx;sy+=w*p.fy;sg+=w*p.g}
+    VV.F[j*VV.gw+i]=(pts.length&&dm<2.4)?{x:sx/sw,y:sy/sw,k:color(sg/sw)}:null; // lejos de toda localidad: sin viento dibujado
+  }
+  VV.cx.clearRect(0,0,VV.w,VV.h);
+  var n=Math.min(1400,Math.round(VV.w*VV.h/260)); VV.P=[]; for(var q=0;q<n;q++)VV.P.push(vvNueva(true));
+  vvArrancar();
+}
+function vvNueva(ini){return{x:Math.random()*VV.w,y:Math.random()*VV.h,a:ini?Math.floor(Math.random()*90):0,v:60+Math.floor(Math.random()*80)}}
+function vvCelda(x,y){var i=Math.floor(x/VV.cell),j=Math.floor(y/VV.cell); return(i<0||j<0||i>=VV.gw||j>=VV.gh)?null:VV.F[j*VV.gw+i]}
+function vvPaso(){
+  VV.raf=0; if(!cfg.viento||document.hidden||!VV.F)return;
+  var c=VV.cx; c.globalCompositeOperation='destination-out'; c.fillStyle='rgba(0,0,0,0.09)'; c.fillRect(0,0,VV.w,VV.h); c.globalCompositeOperation='source-over';
+  var lote={g:[],y:[],r:[]};
+  for(var i=0;i<VV.P.length;i++){var p=VV.P[i],f=vvCelda(p.x,p.y);
+    if(!f||p.a++>p.v){VV.P[i]=vvNueva(false);continue}
+    var nx=p.x+f.x,ny=p.y+f.y; lote[f.k].push(p.x,p.y,nx,ny); p.x=nx;p.y=ny}
+  c.lineWidth=1.5; c.lineCap='round';
+  ['g','y','r'].forEach(function(k){var a=lote[k]; if(!a.length)return; c.strokeStyle=VV.col[k]; c.globalAlpha=k==='g'?0.8:0.95; c.beginPath(); for(var m=0;m<a.length;m+=4){c.moveTo(a[m],a[m+1]);c.lineTo(a[m+2],a[m+3])} c.stroke()});
+  c.globalAlpha=1; VV.raf=requestAnimationFrame(vvPaso);
+}
+function vvArrancar(){if(!VV.raf&&cfg.viento)VV.raf=requestAnimationFrame(vvPaso)}
+function vvAplicar(){
+  vvInit(); var b=$('btnViento'); if(b){b.setAttribute('aria-pressed',String(!!cfg.viento));b.classList.toggle('on',!!cfg.viento)}
+  if(cfg.viento)vvReconstruir(); else{if(VV.raf)cancelAnimationFrame(VV.raf);VV.raf=0;VV.P=[];VV.cx&&VV.cx.clearRect(0,0,VV.w,VV.h)}
+}
+document.addEventListener('visibilitychange',function(){if(!document.hidden)vvArrancar()});
+
 /* ---------- pantalla ---------- */
 var dia=0; // 0 = ahora, 1 = mañana, 2 = pasado
 var SEM=['dom','lun','mar','mié','jue','vie','sáb'];
@@ -1097,6 +1155,7 @@ function pintarDias(){
 }
 $('dias').addEventListener('click',function(e){var b=e.target.closest('button');if(!b||b.disabled)return;dia=+b.dataset.k;pintar();reiniciarVuelta()});
 function pintar(){
+  setTimeout(function(){if(cfg.viento)vvReconstruir()},0);
   var tod=ordenados(), top=tod.slice(0,CFG.topN);
   if(!hayDia(dia))dia=0;
   pintarDias();
@@ -1280,13 +1339,14 @@ $('btnGuardar').addEventListener('click',function(){
 document.addEventListener('keydown',function(e){if(e.key==='Escape')cerrarCfg()});
 
 /* ---------- arranque ---------- */
+vvInit(); vvAplicar();
 datos=leerDatos();
 if(datos&&Date.now()-datos.hora<CFG.vencePronosticoMin*60000)pintar();
 actualizar();
 setInterval(function(){if(!document.hidden)actualizar()},CFG.refrescoMin*60000);
 document.addEventListener('visibilitychange',function(){if(!document.hidden&&(!datos||Date.now()-datos.hora>CFG.refrescoMin*60000))actualizar()});
 if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});
-window.__winds={sonido:function(){return{on:sonidoActivo(),estado:snd.ctx?snd.ctx.state:null,vol:snd.master?snd.master.gain.value:null,fuerza:snd.nodos?snd.nodos.m.gain.value:null,filtro:snd.nodos?snd.nodos.lp.frequency.value:null}},lugares:LUG,capas:function(){return cfg.capas},pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
+window.__winds={viento:function(){return{on:!!cfg.viento,particulas:VV.P.length,puntos:VV.n,corriendo:!!VV.raf}},vvCelda:vvCelda,sonido:function(){return{on:sonidoActivo(),estado:snd.ctx?snd.ctx.state:null,vol:snd.master?snd.master.gain.value:null,fuerza:snd.nodos?snd.nodos.m.gain.value:null,filtro:snd.nodos?snd.nodos.lp.frequency.value:null}},lugares:LUG,capas:function(){return cfg.capas},pose:pose,geo:function(){return G},color:color,cfg:function(){return cfg},ordenados:ordenados,dia:function(){return dia},mapa:map,prov:PROV};
 })();
 </script>
 <div id="avisoSon" hidden>🔊 Tocá la pantalla para activar el viento</div>
