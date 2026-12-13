@@ -2,7 +2,11 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.7.1 (beta) · Fecha: 11/12/2026
+ Versión: 1.8.0 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.8.0
+  · Quinto filtro "Cámaras en vivo" (📹): puntos en el mapa coloreados con el viento de ahí; al tocar, botón "Ver en vivo"
+    que abre la página de la cámara (no se incrusta el video). Lista en parts/lugares.json (7.º dato = enlace).
 
  CAMBIOS 1.7.1
   · La V roja con borde se achicó para que, con el borde, mida lo mismo que el resto de las letras del nombre.
@@ -137,6 +141,7 @@ h2{font-size:17px;margin:6px 2px 8px}
 .sw[aria-checked=true] .pil{background:var(--acc)}.sw[aria-checked=true] .pil::after{left:23px}
 .hoja h4{margin:18px 0 6px;font-size:16px}
 .lug{display:flex;align-items:center;justify-content:center;width:24px;height:24px;border-radius:50%;background:#0b1220;border:3px solid #7d8aa5;font-size:11px;line-height:1;box-shadow:0 1px 5px #0009}
+.leaflet-popup-content a.vivo{font-weight:800}
 .lug.g{border-color:var(--g)}.lug.y{border-color:var(--y)}.lug.r{border-color:var(--r)}
 .leaflet-popup-content a{color:#0369a1;font-weight:700}
 .leaflet-popup-content{font:14px/1.35 system-ui,sans-serif;color:#0f1b33}
@@ -228,7 +233,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.7.1",
+ "version": "1.8.0",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -256,8 +261,9 @@ var TIPOS=[
  {id:'aero',ic:'✈️',n:'Aeródromos y aeroclubes',d:'Aviación civil, avionetas y escuelas de vuelo'},
  {id:'vela',ic:'🛩️',n:'Vuelo a vela (planeadores)',d:'Clubes donde se vuela sin motor'},
  {id:'kite',ic:'🪁',n:'Kitesurf y windsurf',d:'Spots de costa, lagunas y río'},
- {id:'modelo',ic:'🕹️',n:'Aeromodelismo',d:'Clubes y campos de vuelo de modelos'}];
-var LUG=CFG.lugares.map(function(a,i){return{i:i,t:a[0],n:a[1],lat:a[2],lon:a[3],nota:a[4],aprox:!!a[5]}});
+ {id:'modelo',ic:'🕹️',n:'Aeromodelismo',d:'Clubes y campos de vuelo de modelos'},
+ {id:'cam',ic:'📹',n:'Cámaras en vivo',d:'Mirá en vivo cómo está el lugar; el color es el viento de ahí'}];
+var LUG=CFG.lugares.map(function(a,i){return{i:i,t:a[0],n:a[1],lat:a[2],lon:a[3],nota:a[4],aprox:!!a[5],url:a[6]||''}});
 /* ---------- ajustes guardados ---------- */
 function leerCfg(){var o={};try{o=JSON.parse(localStorage.getItem(KEY)||'{}')}catch(e){}
   var y=+o.y,r=+o.r; if(!(y>0&&r>y)){y=CFG.limitesFabrica.y;r=CFG.limitesFabrica.r}
@@ -359,7 +365,8 @@ function popupLug(l){
   if(x){var k=color(x.g);h+='<br>'+(x.h!=null?'Ráfaga máxima prevista':'Ráfaga')+': <b>'+Math.round(x.g)+' km/h</b> ('+TXT[k]+')'+(x.v!=null?'<br>Viento medio: '+Math.round(x.v)+' km/h':'')+(x.d!=null?' · del '+desde(x.d):'')+(x.h!=null?'<br>Hora de la ráfaga máxima: '+x.h+' h':'')}
   else h+='<br><i>'+(cargandoLug?'Consultando el viento…':'Sin dato de viento por ahora')+'</i>';
   if(l.nota)h+='<br>'+esc(l.nota);
-  if(l.aprox)h+='<br><i>Ubicación aproximada: verificala antes de ir.</i>';
+  if(l.aprox)h+='<br><i>'+(l.t==='cam'?'Ubicación aproximada del punto en el mapa.':'Ubicación aproximada: verificala antes de ir.')+'</i>';
+  if(l.url&&/^https:\/\//.test(l.url))h+='<br><a class="vivo" href="'+esc(l.url)+'" target="_blank" rel="noopener noreferrer">📹 Ver en vivo</a> <small>(se abre en otra página)</small>';
   return h+'<br><a href="https://www.google.com/maps/search/?api=1&query='+l.lat+','+l.lon+'" target="_blank" rel="noopener">Cómo llegar</a>';
 }
 function pintarLug(){
