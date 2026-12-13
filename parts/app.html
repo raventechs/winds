@@ -2,7 +2,11 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.8.0 (beta) · Fecha: 11/12/2026
+ Versión: 1.8.1 (beta) · Fecha: 11/12/2026
+
+ CAMBIOS 1.8.1
+  · Se sacaron las 5 cámaras en vivo: los enlaces estaban caídos. El filtro "Cámaras en vivo" no se muestra mientras no
+    haya cámaras verificadas (el código queda listo para sumarlas cuando haya enlaces que funcionen).
 
  CAMBIOS 1.8.0
   · Quinto filtro "Cámaras en vivo" (📹): puntos en el mapa coloreados con el viento de ahí; al tocar, botón "Ver en vivo"
@@ -233,7 +237,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.8.0",
+ "version": "1.8.1",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -391,7 +395,7 @@ function traerLug(){
   }).catch(function(){clearTimeout(to)}).then(function(){cargandoLug=false;pintarLug();if(pendLug){pendLug=false;traerLug()}});
 }
 function pintarCapasCfg(){
-  $('capasCfg').innerHTML=TIPOS.map(function(t){var n=LUG.filter(function(l){return l.t===t.id}).length;
+  $('capasCfg').innerHTML=TIPOS.filter(function(t){return LUG.some(function(l){return l.t===t.id})}).map(function(t){var n=LUG.filter(function(l){return l.t===t.id}).length;
     return '<button class="sw" role="switch" data-t="'+t.id+'" aria-checked="'+(!!cfg.capas[t.id])+'"><span class="ic">'+t.ic+'</span><span class="tx"><b>'+esc(t.n)+'</b><small>'+esc(t.d)+' · '+n+' lugares</small></span><span class="pil"></span></button>'}).join('');
 }
 $('capasCfg').addEventListener('click',function(e){
