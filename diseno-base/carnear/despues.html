@@ -552,6 +552,12 @@ var __rtPWA = (function() {
   .badge-cat,.historial-summary{background:var(--accent);color:var(--on-acc)}
   body.dark [style*="background:var(--accent)"][style*="color:#fff"]{color:var(--on-acc) !important}
 
+  /* Botones de la caja simple (estilos propios en la página) */
+  button[onclick^="registrarVentaRapida"]{box-shadow:0 3px 0 color-mix(in srgb,var(--verde) 55%,#000);font-family:var(--rt-titulo);font-stretch:112%;font-size:1.05rem !important}
+  body.dark button[onclick^="registrarVentaRapida"]{color:#12161D !important}
+  button[onclick^="enviarResumenWA"]{box-shadow:0 3px 0 #128C4A}
+  .tw-hint button{background:var(--surface);border:1px solid var(--borde);box-shadow:0 3px 0 var(--borde)}
+  .tw-chk{border:1.5px solid var(--accent)}
   /* Tarjetas planas */
   .login-card,.modal,.cart,.menu-item,.stock-item,.report-card,.venta-card,.config-group,.features-panel,.suc-card,.pin-box,.size-select-box,.tw-chk,.tw-tres,.tw-aviso,.tw-lock{
     box-shadow:none;border-radius:14px}
