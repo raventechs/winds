@@ -1,0 +1,49 @@
+/*
+  ARCHIVO: raventechs-base.css
+  VERSIÓN: v1.0 (27/12/2026)
+  PROYECTO: CompraZona — DISEÑO BASE RAVENTECHS en rosa viejo (solo aspecto)
+  Letras Archivo + Atkinson Hyperlegible, botones tipo tecla, tarjetas planas,
+  modo claro u oscuro según el teléfono y sello «Hecho por RavenTechs» en la entrada.
+  No cambia pedidos, comercios, precios ni datos guardados. Si un comercio eligió
+  su propio color, ese color se sigue respetando (lo pone core.js sobre este).
+*/
+@font-face{font-family:"RT Cifras";src:url("fuentes/rt-cifras.woff2") format("woff2");font-display:swap;unicode-range:U+0030-0039}
+:root{
+  --c-primario:#A8566B;
+  --c-fondo:#EEF1F5;--c-tarjeta:#FFFFFF;--c-texto:#141A23;--c-suave:#566173;--c-borde:#C9D1DD;
+  --sombra:none;--radio:12px;
+  --rt-titulo:"Archivo","Atkinson Hyperlegible",system-ui,sans-serif;
+  --rt-texto:"RT Cifras","Atkinson Hyperlegible",system-ui,sans-serif;
+  --rt-edge:color-mix(in srgb,var(--c-primario) 72%,#000);
+  --rt-drop:color-mix(in srgb,var(--c-primario) 55%,#000);
+  --rt-on:#FFFFFF;
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --c-primario:#E39AAC;--rt-on:#2E0C16;
+    --c-fondo:#12161D!important;--c-tarjeta:#1B212B;--c-texto:#EDF0F5;--c-suave:#9AA3B2;--c-borde:#333C4A;
+  }
+  .modal .wa-preview{background:#252C38}
+  .modal-fondo{background:rgba(0,0,0,.6)}
+  .stepper{background:#252C38}
+  input,textarea,select{color:var(--c-texto)}
+}
+body{font-family:var(--rt-texto)}
+h1,h2,h3,.brand h1,.seccion-titulo,.emp-nombre,.ped-emp,.modal h3,.pantalla-acceso h2{font-family:var(--rt-titulo);font-stretch:112%;letter-spacing:-.01em}
+.seccion-titulo{text-transform:none;letter-spacing:0;font-size:15px}
+.kpi .num{font-family:var(--rt-titulo)!important;font-stretch:112%;font-variant-numeric:tabular-nums}
+.brand .logo{border:1.5px solid var(--rt-edge)}
+/* Teclas */
+.btn-principal,.buscador button{background:var(--c-primario);color:var(--rt-on);border:1.5px solid var(--rt-edge);box-shadow:0 3px 0 var(--rt-drop);transition:transform .08s,box-shadow .08s}
+.btn-principal:active:not(:disabled),.buscador button:active{transform:translateY(2px);box-shadow:0 1px 0 var(--rt-drop)}
+.btn-principal:disabled{box-shadow:none}
+.btn-sec,.mini-btn,.cat-btn,.sesion-chip,.emp-card{box-shadow:0 3px 0 var(--c-borde);transition:transform .08s,box-shadow .08s}
+.btn-sec:active,.mini-btn:active,.cat-btn:active,.sesion-chip:active,.emp-card:active{transform:translateY(2px);box-shadow:0 1px 0 var(--c-borde)}
+.sesion-chip.entrar{background:var(--c-tarjeta);border-color:var(--c-primario);color:var(--c-primario)}
+.nav-inferior button.activo{color:var(--c-primario)}
+/* Tarjetas planas */
+.prod,.resumen,.ped-card,.detalle-head,.pedido,.emp-card-a,.kpi,.vinc-box{box-shadow:none}
+/* Sello en la entrada */
+.pantalla-acceso::after{content:"Hecho por RavenTechs";display:block;margin:26px auto 0;padding-left:22px;width:max-content;font:600 13px/18px var(--rt-titulo);font-stretch:112%;color:var(--c-suave);background:no-repeat left center/18px 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23768194' d='M6 30 L18 14 Q24 7 32 10 L44 14 L33 18 Q36 26 30 33 L22 41 L20 33 L10 36 Z'/%3E%3C/svg%3E")}
+:focus-visible{outline:2.5px solid var(--c-primario);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){.btn-principal,.btn-sec,.mini-btn,.cat-btn,.sesion-chip,.emp-card{transition:none}}
