@@ -996,10 +996,11 @@ button,input,select,textarea{font-family:inherit}
 h1,h2,h3,.lname,.hero strong,.metric b,.dtemp,.stepper output,.gatebox h2,button,a.btn{font-family:var(--rt-head);font-stretch:112%;letter-spacing:-.01em}
 .metric b,.dtemp,.stepper output{font-variant-numeric:tabular-nums}
 nav button,.seg button,.mapbtns button,.chip,.day{font-family:var(--rt-body);font-stretch:normal;letter-spacing:0}
-/* Botón principal: tecla */
-button:not(.sec):not(.danger):not(.wa):not(.icobtn):not(.day),.chip.on,.seg button.on{
+/* Botón principal: tecla (sin pisar los botones con estilo propio) */
+button:where(:not(.sec,.danger,.wa,.icobtn,.day,.chip,.result,.qtog,.maphead)){
   background:var(--rt-acc);color:var(--rt-on);border:1.5px solid var(--rt-edge);box-shadow:0 3px 0 var(--rt-drop);transition:transform .08s,box-shadow .08s}
-button:not(.sec):not(.danger):not(.wa):not(.icobtn):not(.day):active,.seg button.on:active{transform:translateY(2px);box-shadow:0 1px 0 var(--rt-drop)}
+button:where(:not(.sec,.danger,.wa,.icobtn,.day,.chip,.result,.qtog,.maphead)):active{transform:translateY(2px);box-shadow:0 1px 0 var(--rt-drop)}
+.chip.on,.seg button.on{background:var(--rt-acc);color:var(--rt-on);border:1.5px solid var(--rt-edge);box-shadow:0 2px 0 var(--rt-drop)}
 /* Botón secundario */
 button.sec,.icobtn,a.btn{background:var(--rt-surf);color:var(--rt-text);border:1px solid var(--rt-line);box-shadow:0 3px 0 var(--rt-line);transition:transform .08s,box-shadow .08s}
 button.sec:active,.icobtn:active,a.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--rt-line)}
@@ -1007,7 +1008,7 @@ button.danger,button.wa{box-shadow:0 3px 0 color-mix(in srgb,currentColor 35%,tr
 .gatebox a.btn{box-shadow:0 3px 0 #0b4f2a}
 /* Botones que no son tecla (barra de abajo, mapa, selector) */
 nav button,.mapbtns button,.seg button:not(.on){background:transparent;border-color:transparent;box-shadow:none}
-nav button:active,.mapbtns button:active,.seg button:not(.on):active{transform:none;box-shadow:none}
+nav button:active,.mapbtns button:active,.seg button:not(.on):active{transform:none}
 nav button.on i{background:color-mix(in srgb,var(--rt-acc) 26%,transparent)}
 .drawbar button{box-shadow:0 3px 0 var(--rt-drop),0 4px 16px #0007}
 /* Tarjetas planas */
