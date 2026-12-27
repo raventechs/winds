@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<!--
+  ARCHIVO: admin.html
+  VERSIÓN: v0.6
+  FECHA: 08/11/2026
+  PROYECTO: RavenMarket — Panel Super Admin | RavenTechs
+  CHANGELOG:
+  - v0.6 (08/11/2026): PRUEBA DE 14 DÍAS por empresa (sin bloqueo): en cada empresa, botones «Iniciar prueba 14 días» (si no tiene), «✅ Activar cliente» y «+7 días», con etiqueta de estado. No toca datos ni reglas.
+  - v0.5 (26/10/2026): BACKUP (no tenía): automático diario + manual + restaurar catálogo en la pestaña Tenant.
+  - v0.2 (01/08/2026): Sección "Vincular usuario a empresa" en tab Empresas. Busca el
+    usuario por email en Firestore, le asigna empresaId y rol empresa. Muestra usuarios
+    vinculados por empresa con opción de desvincular. También muestra usuarios sin empresa.
+  - v0.1 (01/08/2026): Panel super admin inicial. Pedidos en vivo, gestión empresas, config tenant.
+-->
+<html lang="es">
+<head>
+<meta name="robots" content="noindex"><script>(function(){var t=new URLSearchParams(location.search).get('tema');if(!t)return;var L=t==='light';var o=window.matchMedia;window.matchMedia=function(q){if(/prefers-color-scheme/.test(q))return {matches:/light/.test(q)?L:!L,addEventListener:function(){},addListener:function(){}};return o.call(window,q);};})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Super Admin — CompraZona</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="estilos.css">
+<style>
+.kpi-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:18px}
+.kpi{background:var(--c-tarjeta);border:1.5px solid var(--c-borde);border-radius:var(--radio);padding:14px;text-align:center}
+.kpi .num{font-family:'Chakra Petch',sans-serif;font-size:28px;font-weight:700;color:var(--c-primario)}
+.kpi .lab{font-size:12px;color:var(--c-suave);font-weight:700;margin-top:2px}
+.filtros-wrap{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.filtros-wrap select{flex:1;min-width:120px;padding:9px 10px;border:1.5px solid var(--c-borde);border-radius:var(--radio);background:var(--c-tarjeta);font-family:inherit;font-size:13.5px;font-weight:700}
+.pedido{background:var(--c-tarjeta);border:1.5px solid var(--c-borde);border-left-width:5px;border-radius:var(--radio);padding:14px;margin-bottom:11px;box-shadow:var(--sombra)}
+.pedido.e-enviado{border-left-color:var(--c-primario)}
+.pedido.e-recibido{border-left-color:#3E7BC0}
+.pedido.e-encamino{border-left-color:var(--c-secundario)}
+.pedido.e-entregado{border-left-color:var(--c-ok)}
+.pedido.e-cancelado{border-left-color:#B4553B;opacity:.75}
+.ped-cab{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.ped-cod{font-weight:800;font-size:14.5px}
+.pill{font-size:11px;font-weight:800;padding:4px 10px;border-radius:20px;white-space:nowrap}
+.p-enviado{background:#FFF2E3;color:#A85B12}
+.p-recibido{background:#E7EEF8;color:#2C5E9E}
+.p-encamino{background:#E7F3F8;color:#1E6E8C}
+.p-entregado{background:#E7F4EA;color:var(--c-ok)}
+.p-cancelado{background:#F6EAE6;color:#B4553B}
+.ped-emp-tag{font-size:12px;font-weight:800;color:var(--c-secundario);margin-bottom:4px}
+.ped-hora{font-size:12px;color:var(--c-suave);font-weight:600}
+.ped-lineas{font-size:13px;margin:5px 0;line-height:1.6;color:var(--c-texto)}
+.ped-dir{font-size:12.5px;color:var(--c-suave)}
+.ped-tot{font-weight:800;font-size:15px;margin-top:8px}
+.emp-card-a{background:var(--c-tarjeta);border:1.5px solid var(--c-borde);border-radius:var(--radio);padding:14px;margin-bottom:11px;box-shadow:var(--sombra)}
+.emp-card-a .nom{font-weight:800;font-size:16px}
+.emp-card-a .dir{font-size:12.5px;color:var(--c-suave);margin:3px 0 10px}
+.emp-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.tag-plan{font-size:12px;font-weight:800;padding:5px 10px;border-radius:20px;background:#FFF2E3;color:#A85B12;border:1px solid #F5DFC4}
+.tag-activa{font-size:12px;font-weight:800;padding:5px 10px;border-radius:20px;background:#E7F4EA;color:var(--c-ok)}
+.tag-inactiva{font-size:12px;font-weight:800;padding:5px 10px;border-radius:20px;background:#F6EAE6;color:#B4553B}
+.tag-dest{font-size:12px;font-weight:800;padding:5px 10px;border-radius:20px;background:#E7F3F8;color:var(--c-secundario)}
+.emp-btns{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.mini-btn{border:1.5px solid var(--c-borde);border-radius:10px;padding:8px 12px;font-weight:800;font-size:12.5px;background:var(--c-tarjeta)}
+.vinc-box{background:var(--c-tarjeta);border:1.5px solid var(--c-borde);border-radius:var(--radio);padding:16px;margin-bottom:14px}
+.vinc-box h3{font-size:15px;font-weight:800;margin-bottom:12px}
+.vinc-row{display:flex;gap:8px;margin-bottom:8px}
+.vinc-row input,.vinc-row select{flex:1;padding:11px 12px;border:1.5px solid var(--c-borde);border-radius:var(--radio);font-family:inherit;font-size:14px;background:var(--c-tarjeta)}
+.vinc-row input:focus,.vinc-row select:focus{border-color:var(--c-primario);outline:none}
+.usr-item{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--c-borde);font-size:13.5px}
+.usr-item:last-child{border-bottom:none}
+.usr-email{font-weight:700;flex:1}
+.usr-badge{font-size:11px;font-weight:800;padding:3px 8px;border-radius:20px;background:#E7F4EA;color:var(--c-ok);margin:0 8px}
+.usr-badge.sin{background:#F6EAE6;color:#B4553B};border:1.5px solid var(--c-borde);border-radius:var(--radio);padding:16px;margin-bottom:14px}
+.cfg-seccion h3{font-size:15px;font-weight:800;margin-bottom:12px}
+.peso-row{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}
+.peso-row label{font-size:13.5px;font-weight:700;color:var(--c-texto)}
+.peso-row input{width:70px;padding:8px 10px;border:1.5px solid var(--c-borde);border-radius:10px;font-weight:800;font-size:14px;text-align:center;background:var(--c-tarjeta)}
+.guardado{position:fixed;left:50%;transform:translateX(-50%);bottom:130px;background:#26221D;color:#fff;font-size:13px;font-weight:700;padding:9px 16px;border-radius:20px;z-index:50;display:none}
+
+/* ── Paquetes (v0.3) ── */
+.pack-card{background:var(--c-tarjeta);border:1.5px solid var(--c-borde);border-radius:var(--radio);padding:15px;margin-bottom:12px;box-shadow:var(--sombra)}
+.pack-top{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:8px}
+.pack-nombre{font-weight:800;font-size:15.5px}
+.pack-emp{font-size:12.5px;color:var(--c-suave);margin-top:2px}
+.pack-badge{font-size:12px;font-weight:800;padding:4px 11px;border-radius:20px;white-space:nowrap}
+.pb-starter{background:#E3F2FD;color:#1565C0}
+.pb-pro{background:#FFF3E0;color:#E65100}
+.pb-business{background:#F3E5F5;color:#6A1B9A}
+.pb-sin{background:#F5F5F5;color:#9E9E9E}
+.pack-barra-wrap{margin:10px 0 6px}
+.pack-barra-fondo{background:#F0F0F0;border-radius:20px;height:10px;overflow:hidden}
+.pack-barra-fill{height:10px;border-radius:20px;background:var(--c-primario);transition:width .4s}
+.pack-barra-fill.lleno{background:#E53935}
+.pack-barra-fill.casi{background:#FF9800}
+.pack-texto{font-size:12.5px;color:var(--c-suave);display:flex;justify-content:space-between;margin-top:4px}
+.pack-btns{display:flex;gap:7px;flex-wrap:wrap;margin-top:10px}
+.pack-btn{font-size:12px;font-weight:800;padding:7px 12px;border-radius:10px;border:1.5px solid var(--c-borde);background:var(--c-tarjeta);cursor:pointer}
+.pack-btn.activo{border-color:var(--c-primario);color:var(--c-primario);background:#FFF2E3}
+.pack-sep{font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:var(--c-suave);margin:16px 0 10px}
+
+.badge-live{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--c-ok);margin-right:5px;animation:pulse 1.5s infinite}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.4}}
+</style>
+<script id="rt-login-v1">
+/* RavenTechs · Login v1 — (A) «Continuar con Google» arriba y email como segunda opción; (B) recuerda la cuenta Google para no volver a elegirla (login_hint). No toca datos. */
+(function(){
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  /* B — recordar la cuenta Google: se lee del usuario que Firebase ya guardó en el teléfono */
+  function capturar(){
+    try{
+      if(!indexedDB||!indexedDB.databases)return;
+      indexedDB.databases().then(function(l){
+        if(!l.some(function(d){return d.name==='firebaseLocalStorageDb';}))return;
+        var r=indexedDB.open('firebaseLocalStorageDb');
+        r.onsuccess=function(){var db=r.result;try{
+          if(!db.objectStoreNames.contains('firebaseLocalStorage')){db.close();return;}
+          var q=db.transaction('firebaseLocalStorage','readonly').objectStore('firebaseLocalStorage').getAll();
+          q.onsuccess=function(){var adm=false;(q.result||[]).forEach(function(it){var u=it&&it.value;
+            if(u&&u.email&&!u.isAnonymous&&(u.providerData||[]).some(function(p){return p.providerId==='google.com';}))ls('rt_google_email',u.email);
+            if(u&&u.email&&String(u.email).toLowerCase()==='rgaraventa@gmail.com'&&u.emailVerified===true)adm=true;});
+            try{if(adm)localStorage.setItem('rt_admin','1');else localStorage.removeItem('rt_admin');}catch(e){}
+            db.close();};
+        }catch(e){try{db.close();}catch(x){}}};
+      }).catch(function(){});
+    }catch(e){}
+  }
+  capturar();setInterval(capturar,8000);document.addEventListener('visibilitychange',capturar);
+  window.addEventListener('focus',capturar);
+  /* Puerta del panel interno: solo la cuenta admin (la seguridad real la dan las reglas de Firestore) */
+  window.rtIsAdmin=function(){capturar();return ls('rt_admin')==='1';};
+  window.rtHasHint=function(){return !!ls('rt_google_email');};
+  window.rtProv=function(p){var e=ls('rt_google_email');try{if(e&&p&&p.setCustomParameters)p.setCustomParameters({login_hint:e});}catch(x){}return p;};
+  /* A — Google primero */
+  var OR=/^(o|ó|or|—|-|–|o ingresá con|o ingresa con)$/i;
+  function visible(e){return !!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));}
+  function ordenar(){
+    var bs=[].slice.call(document.querySelectorAll('button'));
+    bs.forEach(function(g){
+      if(g.getAttribute('data-rt-login'))return;
+      var tx=(g.textContent||'').trim();
+      var esG=/google/i.test(g.id||'')||/google/i.test(typeof g.className==='string'?g.className:'')||(/google/i.test(tx)&&tx.length<60);
+      if(!esG)return;
+      var a=g.parentElement,F=null;
+      while(a&&a!==document.body){
+        var inp=a.querySelector('input[type=email],input[type=password],input[type=text],input:not([type])');
+        if(inp&&!g.contains(inp)){
+          var c=a.firstElementChild;F=null;
+          while(c){if(c.contains(inp)){F=c;break;}c=c.nextElementSibling;}
+          var G=g;while(G&&G.parentElement!==a)G=G.parentElement;
+          if(F&&G&&F!==G&&(F.compareDocumentPosition(G)&Node.DOCUMENT_POSITION_FOLLOWING)){
+            g.setAttribute('data-rt-login','1');
+            var prev=G.previousElementSibling;
+            if(prev&&prev!==F&&OR.test((prev.textContent||'').trim())&&!prev.querySelector('input,button'))prev.style.display='none';
+            G.style.marginBottom='10px';G.style.width='100%';
+            a.insertBefore(G,F);
+            var d=document.createElement('div');d.className='rt-or';
+            d.style.cssText='display:flex;align-items:center;gap:8px;margin:6px 0 12px;font-size:12px;opacity:.7;text-align:center';
+            d.innerHTML='<span style="flex:1;height:1px;background:currentColor;opacity:.35"></span>o con tu email<span style="flex:1;height:1px;background:currentColor;opacity:.35"></span>';
+            a.insertBefore(d,F);
+            return;
+          }
+          if(F)return;
+        }
+        a=a.parentElement;
+      }
+    });
+  }
+  function iniciar(){ordenar();try{var mo=new MutationObserver(function(){ordenar();});mo.observe(document.documentElement,{childList:true,subtree:true});setTimeout(function(){mo.disconnect();},20000);}catch(e){}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();
+</script>
+<!-- DISEÑO BASE RAVENTECHS en rosa viejo (27/12/2026) · solo aspecto -->
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,700;112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="raventechs-base.css?v=1">
+<script>/* Colores de fábrica (naranja #F27B13 y fondo #FAF8F5): se reemplazan por el diseño base. Si un comercio eligió otro color, se respeta. Solo aspecto, no toca datos. */
+(function(){var r=document.documentElement,D={'--c-primario':'#f27b13','--c-fondo':'#faf8f5'};function limpiar(){for(var k in D){var v=(r.style.getPropertyValue(k)||'').trim().toLowerCase();if(v===D[k])r.style.removeProperty(k);}}limpiar();if(window.MutationObserver)new MutationObserver(limpiar).observe(r,{attributes:true,attributeFilter:['style']});})();</script>
+<script>(function(){var mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function p(){var m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m);}m.content=mq&&mq.matches?'#12161D':'#EEF1F5';}p();document.addEventListener('DOMContentLoaded',p);if(mq){if(mq.addEventListener)mq.addEventListener('change',p);else if(mq.addListener)mq.addListener(p);}})();</script>
+</head>
+<body>
+
+<header class="app">
+  <div class="fila-header">
+    <div class="brand">
+      <div class="logo" style="background:white;display:flex;align-items:center;justify-content:center;padding:3px;border:1.5px solid #DDD"><svg fill="#000000" viewBox="0 0 32 32" xmlns="http://www.w3.org/2000/svg" style="width:32px;height:32px"><path d="M25.247 3.718c-0.552-1.358-2.036-2.332-3.826-2.332-3.577 0-3.821 2.257-5.685 3.425-6.078-2.157-7.43 9.009-5.138 15.779-0.961 1.992-1.917 4.736-2.733 8.418 3.546 1.913 7.433 2.413 11.37 0.619-0.387-2.353-0.885-4.297-1.371-5.952 1.561-0.788 3.719-0.91 5.398 0.898 0.016-1.916-1.369-2.662-2.824-2.643l-1.291-2.726c2.763-2.851 4.877-6.378 3.822-10.020-0.643-2.399 3.633-3.882 7.635-3.354-1.53-1.321-3.494-1.902-5.357-2.114zM17.077 21.137c0.547-0.465 1.092-0.959 1.62-1.478l1.102 2.329c-0.838 0.135-1.634 0.507-2.13 1.037-0.206-0.677-0.406-1.303-0.592-1.888zM23.139 4.292c-0.228 0-0.413-0.185-0.413-0.413s0.185-0.413 0.413-0.413 0.413 0.185 0.413 0.413c0 0.228-0.185 0.413-0.413 0.413z"/></svg></div>
+      <div>
+        <h1 id="brandNombre">CompraZona Admin</h1>
+        <div class="lema" id="brandLema">Super Administración</div>
+      </div>
+    </div>
+    <button class="sesion-chip" id="chipSesion" style="display:none"></button>
+  </div>
+</header>
+
+<!-- Pantalla de espera redirect Google -->
+<div id="adminEspera" style="display:none;position:fixed;inset:0;z-index:95;
+  background:#FAFAFA;flex-direction:column;align-items:center;justify-content:center;
+  text-align:center;padding:30px">
+  <div style="width:48px;height:48px;border-radius:50%;border:4px solid #E0E0E0;
+    border-top-color:#F27B13;animation:rt-spin .8s linear infinite;margin-bottom:20px"></div>
+  <h2 style="font-size:20px;font-weight:800;margin-bottom:8px">Un momento…</h2>
+  <p style="font-size:14.5px;color:#888">Verificando tu cuenta de Google.</p>
+</div>
+<style>@keyframes rt-spin{to{transform:rotate(360deg)}}</style>
+
+<!-- Pantalla de acceso -->
+<div class="pantalla-acceso" id="pAcceso" style="display:none">
+  <span class="ico">🦅</span>
+  <h2>Acceso restringido</h2>
+  <p>Este panel es exclusivo del super administrador de RavenMarket.</p>
+  <button class="btn-principal" id="btnLogin">Ingresar con Google</button>
+</div>
+
+<!-- Sin permisos -->
+<div class="pantalla-acceso" id="pSinPermisos" style="display:none">
+  <span class="ico">🔒</span>
+  <h2>Sin acceso</h2>
+  <p id="txtSinPermisos"></p>
+</div>
+
+<main id="panel" style="display:none">
+
+  <!-- ===== PEDIDOS ===== -->
+  <div class="vista activa" id="tPedidos">
+    <div class="kpi-grid" id="kpiGrid">
+      <div class="kpi"><div class="num" id="kpiNuevos">—</div><div class="lab">🔥 Nuevos</div></div>
+      <div class="kpi"><div class="num" id="kpiActivos">—</div><div class="lab">📋 Activos</div></div>
+      <div class="kpi"><div class="num" id="kpiEntregados">—</div><div class="lab">✅ Hoy entregados</div></div>
+      <div class="kpi"><div class="num" id="kpiTotal">—</div><div class="lab">💰 Total del día</div></div>
+    </div>
+    <div class="filtros-wrap">
+      <select id="filtroEmpresa"><option value="">Todas las empresas</option></select>
+      <select id="filtroEstado">
+        <option value="">Todos los estados</option>
+        <option value="enviado">Nuevos</option>
+        <option value="recibido">Tomados</option>
+        <option value="encamino">En camino</option>
+        <option value="entregado">Entregados</option>
+        <option value="cancelado">Cancelados</option>
+      </select>
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
+      <span style="font-size:12.5px;color:var(--c-suave);font-weight:600"><span class="badge-live"></span>En vivo desde todas las empresas</span>
+      <button id="btnGenDemo" style="font-size:12px;font-weight:800;padding:7px 12px;border-radius:10px;border:1.5px solid var(--c-borde);background:var(--c-tarjeta);cursor:pointer">+ Demo</button>
+    </div>
+    <div id="listaPedidos"><div class="vacio">Cargando pedidos…</div></div>
+  </div>
+
+  <!-- ===== EMPRESAS ===== -->
+  <div class="vista" id="tEmpresas">
+    <div class="seccion-titulo" style="margin-bottom:14px">Empresas del marketplace</div>
+
+    <!-- Vinculación usuario ↔ empresa -->
+    <div class="vinc-box">
+      <h3>🔗 Vincular usuario a empresa</h3>
+      <p style="font-size:13px;color:var(--c-suave);margin-bottom:12px">
+        Ingresá el email con el que la empresa inició sesión y elegí a qué negocio pertenece.
+      </p>
+      <div class="vinc-row">
+        <input id="vincEmail" type="email" placeholder="email@empresa.com">
+      </div>
+      <div class="vinc-row">
+        <select id="vincEmpresa"><option value="">— Elegir empresa —</option></select>
+        <button class="btn-principal" id="btnVincular" style="padding:11px 16px;font-size:14px">Vincular</button>
+      </div>
+      <div id="vincResultado" style="font-size:13px;margin-top:8px"></div>
+    </div>
+
+    <!-- Lista de empresas con usuarios vinculados -->
+    <div class="seccion-titulo" style="margin-bottom:10px">Gestión de empresas</div>
+    <div id="listaEmpresas"></div>
+
+    <!-- Usuarios sin empresa -->
+    <div class="vinc-box" id="boxSinEmpresa" style="display:none">
+      <h3>👤 Usuarios sin empresa asignada</h3>
+      <div id="listaSinEmpresa"></div>
+    </div>
+  </div>
+
+  <!-- ===== PAQUETES ===== -->
+  <div class="vista" id="tPaquetes">
+    <div class="seccion-titulo" style="margin-bottom:6px">Paquetes por empresa</div>
+    <p style="font-size:13px;color:var(--c-suave);margin-bottom:10px">
+      El sistema cuenta los pedidos <b>entregados</b> del mes en curso por empresa.
+    </p>
+    <div style="background:var(--c-tarjeta);border:1.5px solid var(--c-borde);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:12.5px">
+      <div style="font-weight:800;margin-bottom:6px">Tiers disponibles:</div>
+      <div style="color:var(--c-suave);line-height:2">
+        🆓 <b>Gratis</b> — hasta 50 pedidos/mes (prueba)<br>
+        📦 <b>Mini</b> — hasta 200 pedidos/mes<br>
+        📦 <b>Starter</b> — hasta 500 pedidos/mes<br>
+        📦 <b>Pro</b> — hasta 1.000 pedidos/mes<br>
+        <span style="color:var(--c-primario);font-weight:700">Precios ARS a definir — campo precio en PAQUETES_DEF</span>
+      </div>
+    </div>
+    <div class="pack-sep">Empresas activas</div>
+    <div id="listaPaquetes"><div class="vacio">Cargando…</div></div>
+  </div>
+
+  <!-- ===== TENANT ===== -->
+  <div class="vista" id="tTenant">
+    <div class="seccion-titulo" style="margin-bottom:14px">Configuración del tenant</div>
+    <div class="cfg-seccion">
+      <h3>Datos generales</h3>
+      <div class="campo"><label>Nombre del marketplace</label><input id="cfgNombre" type="text"></div>
+      <div class="campo"><label>Lema</label><input id="cfgLema" type="text"></div>
+      <div class="campo"><label>Zona</label><input id="cfgZona" type="text"></div>
+    </div>
+    <div class="cfg-seccion">
+      <h3>Pesos del ranking (deben sumar 100)</h3>
+      <div class="peso-row"><label>💲 Precio</label><input id="pPrecio" type="number" min="0" max="100"></div>
+      <div class="peso-row"><label>📍 Distancia</label><input id="pDistancia" type="number" min="0" max="100"></div>
+      <div class="peso-row"><label>⭐ Rating</label><input id="pRating" type="number" min="0" max="100"></div>
+      <div class="peso-row"><label>⚡ Rapidez</label><input id="pRapidez" type="number" min="0" max="100"></div>
+      <div class="peso-row"><label>🏆 Boost destacada</label><input id="pBoost" type="number" min="0" max="30"></div>
+      <div id="sumaPesos" style="font-size:13px;color:var(--c-suave);margin-bottom:12px"></div>
+    </div>
+    <div class="cfg-seccion">
+      <h3>💾 Backup de datos</h3>
+      <p style="font-size:13px;color:var(--c-suave);margin-bottom:12px">Una copia de TODO el marketplace (tenant, categorías, empresas con sus productos, pedidos y usuarios). Se baja sola una vez por día al entrar; también podés bajarla cuando quieras. Restaurar devuelve el catálogo; los pedidos y usuarios están protegidos por las reglas de la base y no se reescriben.</p>
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn-principal" id="btnBkGen" style="padding:11px 16px;font-size:14px">📥 Descargar backup ahora</button>
+        <button class="btn-sec" id="btnBkRest" style="padding:11px 16px;font-size:14px">📤 Restaurar catálogo desde un archivo</button>
+        <input type="file" id="inputRestaurarBackup" accept=".json,application/json" style="display:none">
+      </div>
+      <p style="font-size:12px;margin-top:10px">Último backup: <span id="ultimoBackupFecha">—</span> · <span id="bkMsg"></span></p>
+    </div>
+    <button class="btn-principal" id="btnGuardarTenant" style="width:100%">Guardar configuración</button>
+  </div>
+
+</main>
+
+<div class="guardado" id="toastGuardado">✓ Guardado</div>
+
+<nav class="nav-inferior" id="navInferior" style="display:none">
+  <button data-tab="tPedidos" class="activo"><span class="ni">📋</span>Pedidos <span id="badgePend"></span></button>
+  <button data-tab="tEmpresas"><span class="ni">🏪</span>Empresas</button>
+  <button data-tab="tTenant"><span class="ni">⚙️</span>Tenant</button>
+  <button data-tab="tPaquetes"><span class="ni">📦</span>Paquetes</button>
+</nav>
+
+
+
+
+
+<script src="core.js"></script>
+<script>
+/* ============ SUPER ADMIN v0.1 ============ */
+(function () {
+  var DATOS = null;
+  var usuario = null;         // v0.5: antes se creaba solo al ingresar con el popup y fallaba con la sesión ya abierta
+  var todosLosPedidos = [];   // consolidado de todos los listeners
+  var escuchas = [];          // funciones para detener cada onSnapshot
+  var pedidosPorEmpresa = {}; // empId → lista
+  var ESTADOS = {
+    enviado:   { pill: 'p-enviado',   texto: 'Nuevo' },
+    recibido:  { pill: 'p-recibido',  texto: 'Tomado' },
+    encamino:  { pill: 'p-encamino',  texto: 'En camino' },
+    entregado: { pill: 'p-entregado', texto: 'Entregado' },
+    cancelado: { pill: 'p-cancelado', texto: 'Cancelado' }
+  };
+
+  var $ = function (id) { return document.getElementById(id); };
+  function mostrar(id, si) { $(id).style.display = si ? 'block' : 'none'; }
+  function toast() {
+    $('toastGuardado').style.display = 'block';
+    setTimeout(function () { $('toastGuardado').style.display = 'none'; }, 1400);
+  }
+  function hoy() {
+    var d = new Date(); d.setHours(0,0,0,0); return d.getTime();
+  }
+
+  /* ---------- Arranque ---------- */
+  RM.initTenant({ fresco: true }, function (err, datos) {
+    if (err) { alert('Error: ' + err); return; }
+    DATOS = datos;
+    $('brandNombre').textContent = datos.tenant.nombre;
+    RM.onAuth(function (u) {
+      // Ocultar pantalla de espera
+      var ep = document.getElementById('adminEspera');
+      if (ep) ep.style.display = 'none';
+      localStorage.removeItem('rm_login_pending');
+      pintarSesion(u);
+      decidirPantalla(u);
+    });
+  });
+
+  function pintarSesion(u) {
+    var chip = $('chipSesion');
+    if (!u) { chip.style.display = 'none'; return; }
+    chip.style.display = 'block';
+    chip.textContent = '👤 ' + (u.displayName || u.email || '').split(' ')[0] + ' · salir';
+    chip.onclick = function () {
+      if (confirm('¿Cerrar sesión?')) RM.logout(function () { window.location.reload(); });
+    };
+  }
+
+  function decidirPantalla(u) {
+    usuario = u;
+    if (!u) { mostrar('pAcceso', true); mostrar('panel', false); mostrar('navInferior', false); return; }
+    if (u.email !== RM_CONFIG.SUPER_ADMIN) {
+      mostrar('pSinPermisos', true);
+      $('txtSinPermisos').textContent = 'La cuenta ' + u.email + ' no tiene acceso a este panel.';
+      return;
+    }
+    mostrar('pAcceso', false); mostrar('pSinPermisos', false);
+    mostrar('panel', true); mostrar('navInferior', true);
+    cargarEmpresas();
+    iniciarEscuchas();
+    pintarTenant();
+    pintarSelectorEmpresas();
+    chequearBackupDiario();   // v0.5: backup automático diario
+  }
+
+  $('btnLogin').addEventListener('click', function () {
+    $('btnLogin').disabled = true;
+    $('btnLogin').textContent = 'Abriendo Google…';
+    // Admin usa popup (siempre desde compu — más confiable que redirect)
+    var fb = RM._internos.fb();
+    if (!fb.auth) {
+      // Inicializar Firebase si no está
+      RM.onAuth(function(){}); // fuerza init
+      fb = RM._internos.fb();
+    }
+    if (fb.auth) {
+      fb.auth.signInWithPopup((window.rtProv||function(p){return p})(new firebase.auth.GoogleAuthProvider()))
+        .then(function(res) { usuario = res.user; })
+        .catch(function(e) {
+          alert('No se pudo ingresar: ' + (e.message || e));
+          $('btnLogin').disabled = false;
+          $('btnLogin').textContent = 'Ingresar con Google';
+        });
+    }
+  });
+
+/* ══════════ BACKUP ESTÁNDAR 0.5 ══════════
+   Automático una vez por día al entrar el super admin (baja un JSON y deja copia en IndexedDB), manual y restaurar en la pestaña "Tenant".
+   Incluye TODO el marketplace: datos del tenant, categorías, empresas con sus productos, pedidos y usuarios.
+   Restaurar devuelve solo el catálogo (tenant, categorías, empresas y productos): los pedidos y los usuarios los protegen las reglas de la base
+   (un pedido solo lo crea su cliente; un usuario solo se crea a sí mismo), y quedan en el archivo por si hace falta recuperarlos con herramientas de servidor. */
+var BK_APP = 'CompraZona', BK_VER = '0.5', BK_LS = 'comprazona-ultimo-backup';
+var BK_COLS = ['categorias', 'empresas', 'pedidos', 'usuarios'];
+function _bkHoy() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function _bkSer(v) {
+  if (v && typeof v === 'object') {
+    if (typeof v.toMillis === 'function' && 'seconds' in v && 'nanoseconds' in v) return { __ts: [v.seconds, v.nanoseconds] };
+    if (Array.isArray(v)) return v.map(_bkSer);
+    const o = {}; Object.keys(v).forEach(k => { o[k] = _bkSer(v[k]); }); return o;
+  }
+  return v;
+}
+function _bkRev(v) {
+  if (v && typeof v === 'object') {
+    if (Array.isArray(v)) return v.map(_bkRev);
+    if (Array.isArray(v.__ts) && v.__ts.length === 2) return new firebase.firestore.Timestamp(v.__ts[0], v.__ts[1]);
+    const o = {}; Object.keys(v).forEach(k => { o[k] = _bkRev(v[k]); }); return o;
+  }
+  return v;
+}
+async function _bkLeer(ref) {
+  const s = await ref.get();
+  return s.docs.map(d => Object.assign({ _id: d.id }, _bkSer(d.data())));
+}
+function _bkIdb(fecha, json) {
+  return new Promise(function (res) {
+    try {
+      const rq = indexedDB.open('comprazona-backup', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('b', { keyPath: 'fecha' }); };
+      rq.onsuccess = function () {
+        const idb = rq.result, tx = idb.transaction('b', 'readwrite'), st = tx.objectStore('b');
+        st.put({ fecha: fecha, json: json });
+        st.getAllKeys().onsuccess = function (e) { const ks = e.target.result.sort(); while (ks.length > 7) st.delete(ks.shift()); };
+        tx.oncomplete = function () { idb.close(); res(true); };
+        tx.onerror = tx.onabort = function () { idb.close(); res(false); };
+      };
+      rq.onerror = function () { res(false); };
+    } catch (e) { res(false); }
+  });
+}
+function _bkDescargar(json, fecha) {
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'comprazona-backup-' + fecha + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+
+function _bkMsg(m, err) { var el = $('bkMsg'); if (el) { el.textContent = m; el.style.color = err ? '#b91c1c' : '#15803d'; } if (err) console.warn(m); }
+function _bkDb() { var f = RM._internos.fb(); return f && f.db; }
+function _bkPuede() {
+  var f = RM._internos.fb(); var u = f && f.auth && f.auth.currentUser;
+  return !!(u && u.email === RM_CONFIG.SUPER_ADMIN && _bkDb());
+}
+async function _bkCommit(ops) {
+  var db = _bkDb();
+  for (var i = 0; i < ops.length; i += 400) {
+    var batch = db.batch();
+    ops.slice(i, i + 400).forEach(function (o) { batch.set(o[0], o[1], { merge: true }); });
+    await batch.commit();
+  }
+}
+async function generarBackup(silencioso) {
+  if (!_bkPuede()) { if (!silencioso) _bkMsg('Solo el super admin puede hacer el backup', true); return; }
+  try {
+    if (!silencioso) _bkMsg('Preparando backup…');
+    var db = _bkDb(), tid = RM._internos.tenantIdActual(), tref = db.collection('tenants').doc(tid);
+    var ts = await tref.get();
+    var datos = {};
+    for (var i = 0; i < BK_COLS.length; i++) datos[BK_COLS[i]] = await _bkLeer(tref.collection(BK_COLS[i]));
+    for (var j = 0; j < datos.empresas.length; j++) datos.empresas[j]._productos = await _bkLeer(tref.collection('empresas').doc(datos.empresas[j]._id).collection('productos'));
+    var fecha = _bkHoy();
+    var json = JSON.stringify({ app: BK_APP, version: BK_VER, fecha: new Date().toISOString(), tenantId: tid, tenant: ts.exists ? _bkSer(ts.data()) : {}, datos: datos });
+    _bkDescargar(json, fecha);
+    await _bkIdb(fecha, json);
+    try { localStorage.setItem(BK_LS, fecha); } catch (e) {}
+    var el = $('ultimoBackupFecha'); if (el) el.textContent = fecha;
+    if (!silencioso) _bkMsg('✅ Backup descargado');
+  } catch (e) { console.warn('generarBackup', e); if (!silencioso) _bkMsg('Error al generar backup: ' + (e.code || e.message), true); }
+}
+async function restaurarBackup(input) {
+  var file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    if (!_bkPuede()) { _bkMsg('Solo el super admin puede restaurar', true); return; }
+    var bk = JSON.parse(await file.text());
+    if (bk.app !== BK_APP || !bk.datos) { _bkMsg('El archivo no es un backup de CompraZona', true); return; }
+    var tid = RM._internos.tenantIdActual();
+    if (bk.tenantId !== tid) { _bkMsg('Este backup es de otro marketplace (' + bk.tenantId + ')', true); return; }
+    var tref = _bkDb().collection('tenants').doc(tid), ops = [];
+    ops.push([tref, _bkRev(bk.tenant || {})]);
+    (bk.datos.categorias || []).forEach(function (d) { var r = Object.assign({}, d), id = r._id; delete r._id; if (id) ops.push([tref.collection('categorias').doc(id), _bkRev(r)]); });
+    (bk.datos.empresas || []).forEach(function (e) {
+      var r = Object.assign({}, e), id = r._id, ps = r._productos || []; delete r._id; delete r._productos; if (!id) return;
+      ops.push([tref.collection('empresas').doc(id), _bkRev(r)]);
+      ps.forEach(function (p) { var y = Object.assign({}, p), pid = y._id; delete y._id; if (pid) ops.push([tref.collection('empresas').doc(id).collection('productos').doc(pid), _bkRev(y)]); });
+    });
+    if (!confirm('Se van a volver a cargar ' + ops.length + ' registros del catálogo (marketplace, categorías, empresas y productos). Los pedidos y usuarios NO se tocan. Lo que ya existe se reemplaza por lo del archivo. ¿Continuar?')) return;
+    _bkMsg('Restaurando…');
+    await _bkCommit(ops);
+    _bkMsg('✅ Catálogo restaurado (' + ops.length + ' registros)');
+    setTimeout(function () { location.reload(); }, 1500);
+  } catch (e) { console.warn('restaurarBackup', e); _bkMsg('Error al restaurar: ' + (e.code || e.message), true); }
+  finally { input.value = ''; }
+}
+function chequearBackupDiario() {
+  if (!_bkPuede()) return;
+  var ultimo = null; try { ultimo = localStorage.getItem(BK_LS); } catch (e) {}
+  var el = $('ultimoBackupFecha'); if (el && ultimo) el.textContent = ultimo;
+  if (ultimo !== _bkHoy()) setTimeout(function () { generarBackup(true); }, 8000);
+}
+$('btnBkGen').addEventListener('click', function () { generarBackup(false); });
+$('btnBkRest').addEventListener('click', function () { $('inputRestaurarBackup').click(); });
+$('inputRestaurarBackup').addEventListener('change', function () { restaurarBackup(this); });
+/* ══════════ FIN BACKUP ══════════ */
+
+  /* ---------- Tabs ---------- */
+  document.addEventListener('click', function (e) {
+    var t = e.target.closest('[data-tab]');
+    if (!t) return;
+    var vistas = document.querySelectorAll('.vista');
+    for (var i = 0; i < vistas.length; i++) vistas[i].classList.remove('activa');
+    $(t.getAttribute('data-tab')).classList.add('activa');
+    var navs = document.querySelectorAll('[data-tab]');
+    for (var j = 0; j < navs.length; j++) navs[j].classList.remove('activo');
+    t.classList.add('activo');
+    window.scrollTo(0, 0);
+    if (t.getAttribute('data-tab') === 'tPaquetes') cargarPaquetes();
+  });
+
+  /* ---------- Escucha EN VIVO de pedidos de TODAS las empresas ---------- */
+  function iniciarEscuchas() {
+    escuchas.forEach(function (stop) { stop(); });
+    escuchas = [];
+    pedidosPorEmpresa = {};
+    DATOS.empresas.forEach(function (emp) {
+      pedidosPorEmpresa[emp.id] = [];
+      var stop = RM.escucharPedidosEmpresa(emp.id, function (err, lista) {
+        if (err) return;
+        pedidosPorEmpresa[emp.id] = lista;
+        consolidarYPintar();
+      });
+      if (stop) escuchas.push(stop);
+    });
+  }
+
+  function consolidarYPintar() {
+    todosLosPedidos = [];
+    Object.keys(pedidosPorEmpresa).forEach(function (eid) {
+      pedidosPorEmpresa[eid].forEach(function (p) {
+        if (!p._empNombre) {
+          DATOS.empresas.forEach(function (e) { if (e.id === eid) p._empNombre = e.nombre; });
+        }
+        todosLosPedidos.push(p);
+      });
+    });
+    todosLosPedidos.sort(function (a, b) { return b.ts - a.ts; });
+    pintarKPIs();
+    pintarPedidos();
+  }
+
+  function pintarKPIs() {
+    var hoyTs = hoy();
+    var hoyPeds = todosLosPedidos.filter(function (p) { return p.ts >= hoyTs; });
+    var nuevos = hoyPeds.filter(function (p) { return p.estado === 'enviado'; }).length;
+    var activos = todosLosPedidos.filter(function (p) {
+      return ['enviado','recibido','encamino'].indexOf(p.estado) !== -1;
+    }).length;
+    var entregados = hoyPeds.filter(function (p) { return p.estado === 'entregado'; }).length;
+    var totalDia = hoyPeds.filter(function (p) { return p.estado !== 'cancelado'; })
+                          .reduce(function (acc, p) { return acc + (p.total || 0); }, 0);
+    $('kpiNuevos').textContent = nuevos;
+    $('kpiActivos').textContent = activos;
+    $('kpiEntregados').textContent = entregados;
+    $('kpiTotal').textContent = RM.formatPesos(totalDia);
+    $('badgePend').textContent = activos ? '(' + activos + ')' : '';
+  }
+
+  function pintarSelectorEmpresas() {
+    var html = '<option value="">Todas las empresas</option>';
+    DATOS.empresas.forEach(function (e) {
+      html += '<option value="' + e.id + '">' + e.nombre + '</option>';
+    });
+    $('filtroEmpresa').innerHTML = html;
+  }
+
+  $('filtroEmpresa').addEventListener('change', pintarPedidos);
+  $('filtroEstado').addEventListener('change', pintarPedidos);
+
+  function pintarPedidos() {
+    var fEmp = $('filtroEmpresa').value;
+    var fEst = $('filtroEstado').value;
+    var lista = todosLosPedidos.filter(function (p) {
+      if (fEmp && p.empresaId !== fEmp) return false;
+      if (fEst && p.estado !== fEst) return false;
+      return true;
+    });
+    if (!lista.length) {
+      $('listaPedidos').innerHTML = '<div class="vacio"><span class="ico">📭</span>' +
+        (todosLosPedidos.length ? 'Ningún pedido con ese filtro.' : 'Todavía no hay pedidos. Cuando un cliente haga el primero, aparece acá al instante.') +
+        '</div>';
+      return;
+    }
+    var html = '';
+    lista.forEach(function (p) {
+      var E = ESTADOS[p.estado] || ESTADOS.enviado;
+      var lineas = (p.items || []).map(function (it) {
+        return '▪ ' + it.cant + ' x ' + RM.sanitizar(it.nombre) + ' — ' + RM.formatPesos(it.precio * it.cant);
+      }).join('<br>');
+      html += '<div class="pedido e-' + p.estado + '">' +
+        '<div class="ped-emp-tag">🏪 ' + (RM.sanitizar(p._empNombre || p.empresaNombre || p.empresaId)) + '</div>' +
+        '<div class="ped-cab"><span class="ped-cod">#' + RM.sanitizar(p.codigo) +
+        (p.clienteNombre ? ' · ' + RM.sanitizar(p.clienteNombre) : '') + '</span>' +
+        '<span class="pill ' + E.pill + '">' + E.texto + '</span></div>' +
+        '<div class="ped-hora">🕐 ' + (p.fechaTexto || '') + '</div>' +
+        '<div class="ped-lineas">' + lineas + '</div>' +
+        '<div class="ped-dir">📍 ' + RM.sanitizar(p.direccion || '') +
+        (p.geo ? ' · <a target="_blank" rel="noopener" href="https://maps.google.com/?q=' + p.geo.lat + ',' + p.geo.lng + '" style="color:var(--c-secundario)">ver mapa</a>' : '') + '</div>' +
+        (p.nota ? '<div style="font-size:12.5px;background:var(--c-fondo);border-radius:9px;padding:7px 10px;margin:6px 0">📝 ' + RM.sanitizar(p.nota) + '</div>' : '') +
+        '<div class="ped-tot">' + RM.formatPesos(p.total || 0) + '</div>' +
+        '</div>';
+    });
+    $('listaPedidos').innerHTML = html;
+  }
+
+  /* ---------- Empresas ---------- */
+  function cargarEmpresas() {
+    pintarEmpresas(DATOS.empresas);
+    poblarSelectorVinculacion();
+    cargarUsuarios();
+  }
+
+  function poblarSelectorVinculacion() {
+    var html = '<option value="">— Elegir empresa —</option>';
+    DATOS.empresas.forEach(function (e) {
+      html += '<option value="' + e.id + '">' + e.nombre + '</option>';
+    });
+    $('vincEmpresa').innerHTML = html;
+  }
+
+  /* ---- Vinculación ---- */
+  $('btnVincular').addEventListener('click', function () {
+    var email = $('vincEmail').value.trim().toLowerCase();
+    var empId = $('vincEmpresa').value;
+    var res = $('vincResultado');
+    if (!email) { res.textContent = '⚠ Escribí el email del usuario.'; res.style.color = '#B4553B'; return; }
+    if (!empId) { res.textContent = '⚠ Elegí una empresa.'; res.style.color = '#B4553B'; return; }
+
+    res.textContent = 'Buscando usuario…'; res.style.color = 'var(--c-suave)';
+    $('btnVincular').disabled = true;
+
+    var fb = RM._internos.fb();
+    var empNombre = '';
+    DATOS.empresas.forEach(function (e) { if (e.id === empId) empNombre = e.nombre; });
+
+    // Buscar usuario por email en la colección de usuarios del tenant
+    fb.db.collection('tenants').doc(RM._internos.tenantIdActual())
+      .collection('usuarios').where('email', '==', email).limit(1).get()
+      .then(function (snap) {
+        if (snap.empty) {
+          res.textContent = '❌ No encontramos ningún usuario con ese email. Pedile que inicie sesión al menos una vez en la app cliente o en empresa.html.';
+          res.style.color = '#B4553B';
+          $('btnVincular').disabled = false;
+          return;
+        }
+        var doc = snap.docs[0];
+        return doc.ref.update({ empresaId: empId, rol: 'empresa' }).then(function () {
+          res.textContent = '✅ ' + email + ' vinculado a ' + empNombre + ' correctamente.';
+          res.style.color = 'var(--c-ok)';
+          $('vincEmail').value = '';
+          $('vincEmpresa').value = '';
+          $('btnVincular').disabled = false;
+          cargarUsuarios(); // refrescar la lista
+        });
+      })
+      .catch(function (e) {
+        res.textContent = '❌ Error: ' + (e.message || e);
+        res.style.color = '#B4553B';
+        $('btnVincular').disabled = false;
+      });
+  });
+
+  /* ---- Lista de usuarios ---- */
+  function cargarUsuarios() {
+    var fb = RM._internos.fb();
+    fb.db.collection('tenants').doc(RM._internos.tenantIdActual())
+      .collection('usuarios').limit(100).get()
+      .then(function (snap) {
+        var conEmpresa = {};   // empresaId → [{uid, email, nombre}]
+        var sinEmpresa = [];
+        snap.forEach(function (doc) {
+          var u = doc.data(); u.uid = doc.id;
+          if (u.email === RM_CONFIG.SUPER_ADMIN) return; // omitir super admin
+          if (u.empresaId) {
+            if (!conEmpresa[u.empresaId]) conEmpresa[u.empresaId] = [];
+            conEmpresa[u.empresaId].push(u);
+          } else {
+            sinEmpresa.push(u);
+          }
+        });
+        // Pintar usuarios vinculados dentro de cada tarjeta de empresa
+        usuariosVinculados = conEmpresa;
+        pintarEmpresas(DATOS.empresas, conEmpresa);
+        // Pintar usuarios sin empresa
+        if (sinEmpresa.length) {
+          var html = '';
+          sinEmpresa.forEach(function (u) {
+            html += '<div class="usr-item">' +
+              '<span class="usr-email">' + (u.email || u.uid) + '</span>' +
+              '<span class="usr-badge sin">sin empresa</span>' +
+              '</div>';
+          });
+          $('listaSinEmpresa').innerHTML = html;
+          $('boxSinEmpresa').style.display = 'block';
+        } else {
+          $('boxSinEmpresa').style.display = 'none';
+        }
+      })
+      .catch(function () {}); // silencioso si no hay usuarios aún
+  }
+
+  var usuariosVinculados = {};
+
+  function pintarEmpresas(lista, vinculados) {
+    vinculados = vinculados || usuariosVinculados || {};
+    var html = '';
+    lista.forEach(function (e) {
+      var usrs = vinculados[e.id] || [];
+      var usrsHtml = usrs.length
+        ? usrs.map(function (u) {
+            return '<div class="usr-item">' +
+              '<span class="usr-email">' + (u.email || u.uid) + '</span>' +
+              '<span class="usr-badge">empresa</span>' +
+              '<button class="mini-btn" style="font-size:11px;padding:5px 9px" data-desvincular="' + u.uid + '">✕ Desvincular</button>' +
+              '</div>';
+          }).join('')
+        : '<div style="font-size:12.5px;color:var(--c-suave);padding:6px 0">Sin usuarios vinculados todavía.</div>';
+
+      html += '<div class="emp-card-a">' +
+        '<div class="nom">' + e.nombre + '</div>' +
+        '<div class="dir">' + (e.direccion || '') + '</div>' +
+        '<div class="emp-row">' +
+        '<span class="tag-plan">📦 ' + (e.plan || 'sin plan') + '</span>' +
+        '<span class="' + (e.activa ? 'tag-activa">✅ Activa' : 'tag-inactiva">🚫 Inactiva') + '</span>' +
+        (e.destacada ? '<span class="tag-dest">⭐ Destacada</span>' : '') +
+        (function () { var p = RM.pruebaEstado(e); return p ? '<span class="tag-plan" style="' + (p.vencida ? 'background:#c62828;color:#fff;border-color:#c62828' : 'background:#f59e0b;color:#2b1a00;border-color:#f59e0b') + '">' + (p.vencida ? '⏰ PRUEBA VENCIDA' : '⏳ PRUEBA · ' + p.dias + ' d') + '</span>' : ''; })() +
+        '</div>' +
+        '<div style="margin:10px 0 6px;font-size:12px;font-weight:800;color:var(--c-suave)">USUARIOS VINCULADOS</div>' +
+        usrsHtml +
+        '<div class="emp-btns">' +
+        '<button class="mini-btn" data-toggle-emp="' + e.id + '">' + (e.activa ? 'Desactivar' : 'Activar') + '</button>' +
+        '<button class="mini-btn" data-toggle-dest="' + e.id + '">' + (e.destacada ? 'Quitar destacada' : '⭐ Destacar') + '</button>' +
+        '<button class="mini-btn" data-cambiar-plan="' + e.id + '">Cambiar plan</button>' +
+        '<button class="mini-btn" data-plus-stats="' + e.id + '">' + (e.plusStats ? 'Quitar plus Ventas' : '⭐ Activar plus Ventas') + '</button>' +
+        (RM.pruebaEstado(e)
+          ? '<button class="mini-btn" data-prueba="activar" data-pe="' + e.id + '">✅ Activar cliente</button><button class="mini-btn" data-prueba="mas" data-pe="' + e.id + '">+7 días</button>'
+          : (e.demoHasta === undefined ? '<button class="mini-btn" data-prueba="iniciar" data-pe="' + e.id + '">⏳ Iniciar prueba 14 días</button>' : '')) +
+        '</div></div>';
+    });
+    $('listaEmpresas').innerHTML = html || '<div class="vacio">No hay empresas cargadas.</div>';
+  }
+
+  document.addEventListener('click', function (e) {
+    var ps = e.target.closest('[data-plus-stats]');
+    if (ps) {
+      var pid = ps.getAttribute('data-plus-stats');
+      var pe = (DATOS.empresas || []).filter(function (x) { return x.id === pid; })[0];
+      if (!pe) return;
+      var nuevo = !pe.plusStats;
+      RM.guardarEmpresa(pid, { plusStats: nuevo }, function (err) {
+        if (err) { alert('Error: ' + err); return; }
+        pe.plusStats = nuevo; pintarEmpresas(DATOS.empresas); toast();
+      });
+      return;
+    }
+    var te = e.target.closest('[data-toggle-emp]');
+    var td = e.target.closest('[data-toggle-dest]');
+    var cp = e.target.closest('[data-cambiar-plan]');
+    var dv = e.target.closest('[data-desvincular]');
+    var id = (te || td || cp || dv);
+    if (!id) return;
+    var empId = (te || td || cp) ? (id.getAttribute('data-toggle-emp') || id.getAttribute('data-toggle-dest') || id.getAttribute('data-cambiar-plan')) : null;
+    var emp = null;
+    if (empId) DATOS.empresas.forEach(function (e) { if (e.id === empId) emp = e; });
+
+    if (dv) {
+      var uid = dv.getAttribute('data-desvincular');
+      if (!confirm('¿Desvincular este usuario de la empresa?')) return;
+      var fb = RM._internos.fb();
+      fb.db.collection('tenants').doc(RM._internos.tenantIdActual())
+        .collection('usuarios').doc(uid)
+        .update({ empresaId: firebase.firestore.FieldValue.delete(), rol: 'cliente' })
+        .then(function () { cargarUsuarios(); toast(); })
+        .catch(function (e) { alert('Error: ' + e.message); });
+      return;
+    }
+    if (!emp) return;
+    if (te) {
+      emp.activa = !emp.activa;
+      RM.guardarEmpresa(empId, { activa: emp.activa }, function (err) {
+        if (err) { emp.activa = !emp.activa; alert('Error: ' + err); return; }
+        pintarEmpresas(DATOS.empresas); toast();
+      });
+    }
+    if (td) {
+      emp.destacada = !emp.destacada;
+      RM.guardarEmpresa(empId, { destacada: emp.destacada }, function (err) {
+        if (err) { emp.destacada = !emp.destacada; alert('Error: ' + err); return; }
+        pintarEmpresas(DATOS.empresas); toast();
+      });
+    }
+    if (cp) {
+      var planes = ['basico', 'full', 'sin plan'];
+      var actual = emp.plan || 'sin plan';
+      var nuevo = prompt('Plan para ' + emp.nombre + ' (' + planes.join(' / ') + '):', actual);
+      if (nuevo && planes.indexOf(nuevo.toLowerCase()) !== -1) {
+        emp.plan = nuevo.toLowerCase();
+        RM.guardarEmpresa(empId, { plan: emp.plan }, function (err) {
+          if (err) alert('Error: ' + err); else { pintarEmpresas(DATOS.empresas); toast(); }
+        });
+      } else if (nuevo !== null) {
+        alert('Plan inválido. Usá: ' + planes.join(', '));
+      }
+    }
+  });
+
+  /* ---------- Prueba de 14 días por empresa ---------- */
+  document.addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-prueba]');
+    if (!b) return;
+    var empId = b.getAttribute('data-pe'), acc = b.getAttribute('data-prueba'), emp = null;
+    DATOS.empresas.forEach(function (x) { if (x.id === empId) emp = x; });
+    if (!emp) return;
+    var nuevo;
+    if (acc === 'activar') nuevo = null;
+    else if (acc === 'iniciar') nuevo = Date.now() + 14 * 86400000;
+    else nuevo = Math.max(Date.now(), Number(emp.demoHasta) || 0) + 7 * 86400000;
+    var antes = emp.demoHasta;
+    emp.demoHasta = nuevo;
+    RM.guardarEmpresa(empId, { demoHasta: nuevo }, function (err) {
+      if (err) { emp.demoHasta = antes; alert('Error: ' + err); return; }
+      pintarEmpresas(DATOS.empresas); toast();
+    });
+  });
+
+  /* ---------- Tenant ---------- */
+  function pintarTenant() {
+    var t = DATOS.tenant;
+    $('cfgNombre').value = t.nombre || '';
+    $('cfgLema').value = t.lema || '';
+    $('cfgZona').value = t.zona || '';
+    var s = t.scoring || {};
+    $('pPrecio').value = s.precio || 35;
+    $('pDistancia').value = s.distancia || 25;
+    $('pRating').value = s.rating || 25;
+    $('pRapidez').value = s.rapidez || 15;
+    $('pBoost').value = s.boostDestacada || 6;
+    actualizarSuma();
+    ['pPrecio','pDistancia','pRating','pRapidez','pBoost'].forEach(function (id) {
+      $(id).addEventListener('input', actualizarSuma);
+    });
+  }
+
+  function actualizarSuma() {
+    var suma = [+$('pPrecio').value, +$('pDistancia').value, +$('pRating').value, +$('pRapidez').value].reduce(function (a,b) { return a+b; }, 0);
+    $('sumaPesos').textContent = 'Suma de pesos principales: ' + suma + ' (tiene que ser 100)';
+    $('sumaPesos').style.color = suma === 100 ? 'var(--c-ok)' : '#B4553B';
+  }
+
+  $('btnGuardarTenant').addEventListener('click', function () {
+    var suma = [+$('pPrecio').value, +$('pDistancia').value, +$('pRating').value, +$('pRapidez').value].reduce(function (a,b) { return a+b; }, 0);
+    if (suma !== 100) { alert('Los pesos principales tienen que sumar 100. Ahora suman ' + suma + '.'); return; }
+    var cambios = {
+      nombre: $('cfgNombre').value.trim() || DATOS.tenant.nombre,
+      lema: $('cfgLema').value.trim(),
+      zona: $('cfgZona').value.trim(),
+      scoring: {
+        precio: +$('pPrecio').value, distancia: +$('pDistancia').value,
+        rating: +$('pRating').value, rapidez: +$('pRapidez').value,
+        boostDestacada: +$('pBoost').value
+      }
+    };
+    var fb = RM._internos.fb();
+    if (!fb.db) { alert('Firebase no inicializado.'); return; }
+    fb.db.collection('tenants').doc(RM._internos.tenantIdActual()).update(cambios)
+      .then(function () {
+        RM.limpiarCache();
+        DATOS.tenant = Object.assign(DATOS.tenant, cambios);
+        $('brandNombre').textContent = cambios.nombre;
+        toast();
+      })
+      .catch(function (e) { alert('Error guardando: ' + e.message); });
+  });
+
+
+  /* ══════════════════════════════════
+     TAB PAQUETES — asignación y uso
+     ══════════════════════════════════ */
+
+  var PAQUETES_DEF = [
+    { id: 'free',     label: 'Gratis',   limite: 50,   clase: 'pb-sin',      precio: 0,    desc: 'Prueba — hasta 50 pedidos' },
+    { id: 'mini',     label: 'Mini',     limite: 200,  clase: 'pb-starter',  precio: null, desc: 'Hasta 200 pedidos/mes' },
+    { id: 'starter',  label: 'Starter',  limite: 500,  clase: 'pb-pro',      precio: null, desc: 'Hasta 500 pedidos/mes' },
+    { id: 'pro',      label: 'Pro',      limite: 1000, clase: 'pb-business', precio: null, desc: 'Hasta 1000 pedidos/mes' },
+  ];
+  // Nota: precios en ARS a definir por Ruben — campo "precio: null" = pendiente
+
+  function cargarPaquetes() {
+    if (!DATOS) { setTimeout(cargarPaquetes, 400); return; }
+    var $lista = document.getElementById('listaPaquetes');
+    if (!$lista) return;
+    $lista.innerHTML = '<div class="vacio">Calculando uso del mes…</div>';
+
+    // Inicio del mes actual
+    var ahora = new Date();
+    var inicioMes = new Date(ahora.getFullYear(), ahora.getMonth(), 1).getTime();
+
+    var fb = RM._internos.fb();
+    if (!fb.db) { $lista.innerHTML = '<div class="vacio">Firebase no inicializado.</div>'; return; }
+
+    // Leer TODOS los pedidos del tenant (filtrar en cliente)
+    fb.db.collection('tenants').doc(RM._internos.tenantIdActual())
+      .collection('pedidos').limit(2000).get()
+      .then(function(snap) {
+        // Contar pedidos entregados este mes por empresa
+        var conteos = {};
+        snap.forEach(function(doc) {
+          var p = doc.data();
+          if (p.estado === 'entregado' && p.ts >= inicioMes) {
+            conteos[p.empresaId] = (conteos[p.empresaId] || 0) + 1;
+          }
+        });
+        pintarPaquetes(conteos);
+      })
+      .catch(function(e) {
+        $lista.innerHTML = '<div class="vacio">Error: ' + e.message + '</div>';
+      });
+  }
+
+  function pintarPaquetes(conteos) {
+    var html = '';
+    DATOS.empresas.forEach(function(emp) {
+      var uso = conteos[emp.id] || 0;
+      var pack = emp.paquete || null;
+      var def = null;
+      // Si no tiene paquete asignado, mostrar como Free por defecto
+      var packEfectivo = pack || 'free';
+      for (var i = 0; i < PAQUETES_DEF.length; i++) {
+        if (PAQUETES_DEF[i].id === packEfectivo) { def = PAQUETES_DEF[i]; break; }
+      }
+      var limite = def ? def.limite : 0;
+      var pct = limite ? Math.min(100, Math.round(uso / limite * 100)) : 0;
+      var fillClass = pct >= 100 ? 'lleno' : pct >= 80 ? 'casi' : '';
+      var badgeCls = def ? def.clase : 'pb-sin';
+      var badgeTxt = def ? def.label : 'Sin paquete';
+
+      var barraHtml = def ? (
+        '<div class="pack-barra-wrap">' +
+        '<div class="pack-barra-fondo"><div class="pack-barra-fill ' + fillClass + '" style="width:' + pct + '%"></div></div>' +
+        '<div class="pack-texto"><span>' + uso + ' / ' + limite + ' pedidos este mes</span><span>' + pct + '%</span></div>' +
+        '</div>'
+      ) : '<p style="font-size:12.5px;color:var(--c-suave);margin:6px 0">Sin paquete asignado — no se registra uso.</p>';
+
+      var botonesHTML = PAQUETES_DEF.map(function(p) {
+        var esActivo = packEfectivo === p.id;
+        var precioTxt = p.precio === 0 ? ' · Gratis' : p.precio ? ' · $' + p.precio.toLocaleString('es-AR') + '/mes' : '';
+        return '<button class="pack-btn' + (esActivo ? ' activo' : '') + '" ' +
+          'data-asignar-pack="' + emp.id + '" data-pack-id="' + p.id + '" ' +
+          'title="' + p.desc + '">' +
+          p.label + ' (' + p.limite + ')' + precioTxt +
+          (esActivo ? ' ✓' : '') + '</button>';
+      }).join('');
+
+      html += '<div class="pack-card">' +
+        '<div class="pack-top">' +
+        '<div><div class="pack-nombre">' + RM.sanitizar(emp.nombre) + '</div>' +
+        '<div class="pack-emp">📍 ' + RM.sanitizar(emp.direccion || '') + '</div></div>' +
+        '<span class="pack-badge ' + badgeCls + '">' + badgeTxt + '</span>' +
+        '</div>' +
+        barraHtml +
+        '<div class="pack-btns">' + botonesHTML + '</div>' +
+        '</div>';
+    });
+    document.getElementById('listaPaquetes').innerHTML = html || '<div class="vacio">No hay empresas.</div>';
+  }
+
+  document.addEventListener('click', function(e) {
+    var btn = e.target.closest('[data-asignar-pack]');
+    if (!btn) return;
+    var empId = btn.getAttribute('data-asignar-pack');
+    var packId = btn.getAttribute('data-pack-id') || null;
+    var emp = null;
+    DATOS.empresas.forEach(function(x) { if (x.id === empId) emp = x; });
+    if (!emp) return;
+    emp.paquete = packId || null;
+    RM.guardarEmpresa(empId, { paquete: packId || null }, function(err) {
+      if (err) { alert('Error: ' + err); return; }
+      // Refrescar la vista de paquetes
+      var cont = document.getElementById('listaPaquetes');
+      if (cont) cont.innerHTML = '<div class="vacio">Actualizando…</div>';
+      cargarPaquetes();
+      toast();
+    });
+  });
+
+
+  /* ── Botón Demo: genera pedidos de prueba con el UID del admin ── */
+  var btnDemo = document.getElementById('btnGenDemo');
+  if (btnDemo) btnDemo.addEventListener('click', function() {
+    if (!usuario) { alert('Primero ingresá con Google.'); return; }
+    if (!confirm('Generar 4 pedidos de prueba con tu cuenta? Los podés borrar desde el simulador.')) return;
+    btnDemo.disabled = true; btnDemo.textContent = 'Generando…';
+    var fb = RM._internos.fb();
+    var ref = fb.db.collection('tenants').doc(RM._internos.tenantIdActual()).collection('pedidos');
+    var demos = [
+      { empresaId:'sanjorge', empresaNombre:'Distribuidora San Jorge', whatsapp:'5491100000002',
+        items:[{id:'g10',nombre:'Garrafa 10 kg',precio:36500,cant:2}],
+        total:73000, estado:'enviado', direccion:'Av. Rivadavia 12500, La Matanza', nota:'Portón azul' },
+      { empresaId:'eltano', empresaNombre:'Garrafas El Tano', whatsapp:'5491100000001',
+        items:[{id:'g15',nombre:'Garrafa 15 kg',precio:52000,cant:1},{id:'g10',nombre:'Garrafa 10 kg',precio:35000,cant:1}],
+        total:87000, estado:'recibido', direccion:'San Martín 4200, González Catán', nota:'' },
+      { empresaId:'aguapura', empresaNombre:'Agua Pura Litoral', whatsapp:'5491100000003',
+        items:[{id:'b20',nombre:'Bidón de agua 20 L',precio:6800,cant:3}],
+        total:20400, estado:'encamino', direccion:'Libertad 890, Virrey del Pino', nota:'Casa esquina' },
+      { empresaId:'sanjorge', empresaNombre:'Distribuidora San Jorge', whatsapp:'5491100000002',
+        items:[{id:'b20',nombre:'Bidón de agua 20 L',precio:7000,cant:2}],
+        total:14000, estado:'entregado', direccion:'Perú 3400, La Matanza', nota:'' },
+    ];
+    var batch = fb.db.batch();
+    demos.forEach(function(d) {
+      var chars = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789', cod = '';
+      for (var i=0;i<4;i++) cod += chars[Math.floor(Math.random()*chars.length)];
+      var ahora = new Date();
+      batch.set(ref.doc(), Object.assign(d, {
+        _demo: true, codigo: cod,
+        clienteUid: usuario.uid,
+        clienteNombre: usuario.displayName || 'Demo',
+        clienteTelefono: '1100000000',
+        geo: null, ts: Date.now() - Math.floor(Math.random()*3600000),
+        fechaTexto: ahora.toLocaleDateString('es-AR') + ' ' + ahora.toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'})
+      }));
+    });
+    batch.commit().then(function() {
+      btnDemo.textContent = '✓ Demo generado';
+      setTimeout(function() { btnDemo.disabled=false; btnDemo.textContent='+ Demo'; }, 3000);
+    }).catch(function(e) {
+      alert('Error: ' + e.message);
+      btnDemo.disabled=false; btnDemo.textContent='+ Demo';
+    });
+  });
+
+})();
+</script>
+</body>
+</html>
