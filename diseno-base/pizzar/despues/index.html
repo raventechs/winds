@@ -534,6 +534,21 @@ var __rtPWA = (function() {
   if(mq){if(mq.addEventListener)mq.addEventListener('change',seguir);else if(mq.addListener)mq.addListener(seguir);}
 })();</script>
 
+<style id="raventechs-base-pizzar">
+  /* PizzAR: el pulido visual viejo usaba !important; acá se lo reemplaza por la base RavenTechs (solo aspecto) */
+  body,input,button,select,textarea{font-family:var(--f-texto)!important}
+  .logo-text,.app-title,h1,h2,h3{font-family:var(--f-titulo)!important}
+  .btn-tomate,.btn-primary,[class*="btn-rojo"],[class*="btn-cobrar"]{background:var(--tomate)!important;color:var(--on-primary)!important;border:1.5px solid var(--rt-edge)!important;box-shadow:0 3px 0 var(--rt-drop)!important;border-radius:var(--r-m)!important;transition:transform .08s ease,box-shadow .08s ease!important}
+  .btn-tomate:active,.btn-primary:active{transform:translateY(2px)!important;box-shadow:0 1px 0 var(--rt-drop)!important}
+  .btn-secondary,.btn-naranja{border-radius:var(--r-m)!important}
+  .btn-secondary:active,.btn-naranja:active{transform:translateY(2px)!important}
+  .producto-card,.product-card,[class*="prod-card"],[class*="item-card"]{border-radius:var(--r-m)!important;box-shadow:none!important}
+  header,.app-header,[class*="header"]{box-shadow:none!important}
+  #totalDisplay,[id*="total"],.total-amount{font-family:var(--f-texto)!important}
+  .tabs{gap:6px;padding:8px 10px;align-items:center}
+  .tab-btn{border-radius:999px!important;border-bottom:0!important;padding:.55rem 1rem!important;font-weight:700!important}
+  .tab-btn:not(.active){border:1.5px solid transparent}
+</style>
 </head>
 <body>
 
