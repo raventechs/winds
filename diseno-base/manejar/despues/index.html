@@ -1,0 +1,1056 @@
+<!DOCTYPE html>
+<!--
+  manejAr v2.5.0 — 2026-11-08
+  Control de ganancias real para choferes de Uber / Didi / Cabify.
+  Stack: single-file HTML + Firebase compat + GitHub Pages. Service worker: sw-manejar.js (raíz del repo). Sin Netlify.
+
+  v2.5.0: Plus «Análisis avanzado» (por hora, por km, comparativas): cuentas nuevas lo ven en la prueba o si el admin lo activa; cuentas anteriores no cambian.
+  v2.4.0: al vencer la prueba o el plan YA NO se bloquea la app: sigue funcionando y aparece un cartel rojo titilante fijo, que no se puede cerrar, con botón para activar por WhatsApp. Solo el bloqueo manual del administrador sigue cortando el acceso. No toca datos ni reglas.
+  v2.3.0: BACKUP completo: automático una vez por día al abrir (descarga el archivo y deja copia local de los últimos 7 días) + manual + RESTAURAR (junta con lo que ya hay). El archivo ya no lleva el estado de la cuenta (plan/vencimiento).
+  v2.5.1 (2026-11-29): muestrario en vivo (muestrario.html, sobre la demo): arriba el dueño ve en la solapa Flota lo que carga el chofer abajo, al instante. Sin cuenta ni nube.
+  v2.2.0: modo demostración (?demo=1): 4 semanas de datos de ejemplo para capturas/ventas, sin cuenta ni nube, clave local aparte.
+  v2.1.0: ingreso con Google (popup; redirect si el navegador bloquea popups) además de email+contraseña. Nombre tomado de la cuenta Google. Requiere activar proveedor Google en Firebase Auth.
+  v2.0.2: WhatsApp de contacto cargado (5491136547592).
+  v2.0.1: configuración Firebase real (proyecto manejar-dfdd4).
+
+  CUENTAS Y VENTA (v2.0.0)
+  - Login email + contraseña (Firebase Auth). Al registrarse: demo gratis de 14 días. Al vencer (v2.4): la app sigue funcionando con cartel rojo titilante fijo; solo el bloqueo manual corta el acceso.
+  - Estados de cuenta en Firestore usuarios/{uid}: demo | activo | bloqueado + vence (ms). Lo cambia SOLO el administrador.
+  - Cobro MANUAL: el administrador registra el pago (monto + días) desde el panel interno y la cuenta se extiende.
+  - Panel interno: tocar el volante (izquierda del logo) + cuenta admin verificada. El permiso real lo da la cuenta administradora
+    (rgaraventa@gmail.com con email verificado, validado en las reglas de Firestore), el PIN es solo la puerta visual.
+  - Copia de los datos en la nube (usuarios/{uid}/registros) para no perderlos al cambiar de celular.
+  - Si Firebase no está configurado (FB con 'REEMPLAZAR') la app corre en modo local, sin cuentas.
+
+  REGLA DE NEGOCIO (v1.2.0): los GASTOS NO entran en ninguna métrica de rendimiento ($/hora, $/km, mejor día/horario, jornada de hoy).
+  Esas métricas usan el "ingreso del trabajo" = cobrado − comisión. Los gastos se restan solo en "lo que te queda".
+
+  CHANGELOG
+  - 2.0.0: cuentas, demo 14 días, bloqueo, panel interno con registro manual de pagos, volante animado, copia en la nube.
+  - 1.2.0: gastos fuera del rendimiento.
+  - 1.1.0: Resultados centrado en gráficas.
+  - 1.0.0: versión inicial.
+
+  PENDIENTE
+  - Reemplazar FB (config Firebase) y WHATSAPP (número de contacto para activar cuentas).
+  - Íconos PNG 192/512 + manifest.json real en el repo (hoy se usa ícono SVG embebido).
+  - Etapa futura: cobro automático con Mercado Pago (requiere servidor) y app central para manejar todas las cuentas del portfolio.
+-->
+<html lang="es-AR">
+<head>
+<meta name="robots" content="noindex"><script>(function(){var t=new URLSearchParams(location.search).get('tema');try{localStorage.setItem('rt_pwa_no',Date.now());}catch(e){}if(!t)return;var D=t==='dark';var o=window.matchMedia;window.matchMedia=function(q){if(/prefers-color-scheme/.test(q))return {matches:/dark/.test(q)?D:!D,addEventListener:function(){},addListener:function(){}};return o.call(window,q);};})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="theme-color" content="#12161D">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="icon-512-apple-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="manejAr">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>manejAr</title>
+<style>
+:root{--bg:#0b1220;--card:#121a2b;--card2:#1a2438;--tx:#e8edf7;--mut:#8b97b1;--ac:#22c55e;--amb:#f59e0b;--red:#ef4444;--bd:#243049;--bar:#36496a}
+[data-theme=light]{--bg:#f3f5f9;--card:#fff;--card2:#eef1f7;--tx:#0f172a;--mut:#64748b;--bd:#dde3ee;--bar:#c3cde0}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif}
+body{padding-bottom:84px}
+button{font-family:inherit;cursor:pointer}
+header{display:flex;align-items:center;justify-content:space-between;padding:10px 16px;position:sticky;top:0;background:var(--bg);z-index:5}
+.hl{display:flex;align-items:center;gap:6px}
+.wheel{background:none;border:0;color:var(--ac);width:46px;height:46px;display:flex;align-items:center;justify-content:center;padding:0;border-radius:50%}
+.wheel svg{animation:giro 3.4s ease-in-out infinite}
+@keyframes giro{0%,100%{transform:rotate(-30deg)}50%{transform:rotate(30deg)}}
+.logo{font-weight:800;font-size:20px;letter-spacing:.5px;user-select:none}.logo span{color:var(--ac)}
+.badge{font-size:11px;background:var(--card2);border:1px solid var(--bd);border-radius:20px;padding:3px 9px;color:var(--mut);margin-left:8px}
+.ib{background:var(--card);border:1px solid var(--bd);color:var(--tx);border-radius:12px;width:40px;height:40px;font-size:18px}
+main{padding:0 16px;max-width:560px;margin:0 auto}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:18px;padding:16px;margin-bottom:12px}
+.card.tap{cursor:pointer}.card.tap:active{transform:scale(.99)}
+.mut{color:var(--mut);font-size:13px}.big{font-size:34px;font-weight:800;line-height:1.1}.neg{color:var(--red)}.pos{color:var(--ac)}
+.btn{display:block;width:100%;border:0;border-radius:16px;background:var(--ac);color:#03230f;font-weight:800;font-size:17px;padding:16px;margin-bottom:12px;text-align:center;text-decoration:none}
+.btn.xl{font-size:28px;padding:34px 16px;box-shadow:0 8px 24px rgba(34,197,94,.25)}
+.btn.lg{font-size:17px;padding:22px 10px}.btn.amb{background:var(--amb);color:#2b1a00}
+.btn.sec{background:var(--card2);color:var(--tx);border:1px solid var(--bd)}.btn.red{background:var(--red);color:#fff}
+.btn.sm{display:inline-block;width:auto;padding:10px 16px;font-size:14px;margin:0}
+.gbtn{display:flex;align-items:center;justify-content:center;gap:10px}
+.link{background:none;border:0;color:var(--ac);font-weight:700;padding:10px;font-size:14px;width:100%}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:12px}.grid2 .btn{margin-bottom:0;width:100%}.grid2{margin-bottom:12px}
+.jc{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0 14px}
+.chip{background:var(--card2);border:1px solid var(--bd);color:var(--tx);border-radius:30px;padding:10px 16px;font-size:15px;font-weight:600}
+.chip.on{background:var(--ac);border-color:var(--ac);color:#03230f}
+input,select{width:100%;background:var(--card2);border:1px solid var(--bd);color:var(--tx);border-radius:14px;padding:14px;font-size:18px;margin:6px 0 12px;font-family:inherit}
+input.money{font-size:34px;font-weight:800;text-align:center}
+label{font-size:13px;color:var(--mut)}
+nav{position:fixed;bottom:0;left:0;right:0;background:var(--card);border-top:1px solid var(--bd);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom));z-index:6}
+nav button{flex:1;background:none;border:0;color:var(--mut);font-size:11px;padding:6px 0;font-weight:600}
+nav button i{display:block;font-style:normal;font-size:21px}nav button.on{color:var(--ac)}
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sh{background:var(--bg);border-radius:24px 24px 0 0;width:100%;max-width:560px;max-height:92vh;overflow:auto;padding:18px 16px calc(18px + env(safe-area-inset-bottom));border:1px solid var(--bd)}
+.sh h3{margin:0 0 4px;font-size:20px}
+#toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--tx);color:var(--bg);padding:11px 18px;border-radius:30px;font-weight:700;font-size:14px;z-index:40;opacity:0;pointer-events:none;transition:.25s;max-width:90%;text-align:center}
+#toast.show{opacity:1}
+/* gráficas de barras */
+.chart{margin-top:24px}
+.plot{position:relative;height:130px;display:flex;align-items:flex-end;gap:5px;border-bottom:1px solid var(--bd)}
+.bw{flex:1;min-width:0;height:100%;position:relative;display:flex;align-items:flex-end}
+.bb{width:100%;background:var(--bar);border-radius:6px 6px 2px 2px}
+.bb.hi{background:var(--ac)}
+.bv{position:absolute;left:50%;transform:translateX(-50%);font-size:10px;color:var(--mut);white-space:nowrap;font-weight:600;z-index:2;background:var(--card);padding:0 3px;border-radius:4px}
+.bv:empty{display:none}
+.avg{position:absolute;left:0;right:0;border-top:1.5px dashed var(--amb);pointer-events:none}
+.avg span{position:absolute;right:0;top:-16px;font-size:10px;color:var(--amb);background:var(--card);padding:0 3px;border-radius:4px}
+.labs{display:flex;gap:5px}.bl{flex:1;min-width:0;text-align:center;font-size:11px;color:var(--mut);margin-top:5px}
+.cap{font-size:12px;color:var(--mut);margin-top:10px;line-height:1.5}
+.kpis{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.kpi{background:var(--card2);border-radius:14px;padding:12px}
+.kpi b{font-size:22px;display:block;margin:2px 0}
+.best{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.bt{background:var(--card2);border-radius:14px;padding:12px}.bt .t{font-size:12px;color:var(--mut)}.bt b{display:block;font-size:17px;margin-top:2px;text-transform:capitalize}.bt .s{font-size:12px;color:var(--ac);font-weight:600}
+.row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid var(--bd);gap:10px}.row:last-child{border:0}
+.row b{font-size:16px}
+.donut{width:120px;height:120px;border-radius:50%;flex:none;position:relative}
+.donut:after{content:"";position:absolute;inset:24px;background:var(--card);border-radius:50%}
+.leg{font-size:13px;line-height:1.9}.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+h4{margin:0;font-size:16px}
+/* cuentas */
+.auth{max-width:420px;margin:18px auto 0}
+.banner{border-radius:14px;padding:10px 14px;margin-bottom:12px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:14px;font-weight:700}
+.banner.red{background:var(--red);color:#fff;animation:blink 1.4s infinite}
+.banner.amb{background:var(--amb);color:#2b1a00}
+@keyframes blink{50%{opacity:.65}}
+.barvenc{position:fixed;left:8px;right:8px;bottom:calc(70px + env(safe-area-inset-bottom));z-index:8;border-radius:14px;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;font-size:15px;font-weight:800;color:#fff;background:#c62828;border:2px solid #fff;box-shadow:0 4px 20px rgba(0,0,0,.55);animation:blinkv 1s infinite}
+.barvenc button{background:#fff;color:#7f1d1d;border:0;border-radius:10px;padding:10px 14px;font-weight:800;font-size:14px;white-space:nowrap}
+@keyframes blinkv{0%,100%{background:#c62828;opacity:1}50%{background:#7f1d1d;opacity:.8}}
+@media (prefers-reduced-motion:reduce){.barvenc{animation:none}}
+.st{font-size:11px;font-weight:700;padding:3px 9px;border-radius:10px;white-space:nowrap}
+.st.ok{background:rgba(34,197,94,.18);color:var(--ac)}.st.demo{background:rgba(245,158,11,.18);color:var(--amb)}.st.no{background:rgba(239,68,68,.18);color:var(--red)}
+.ucard{cursor:pointer}.ucard:active{transform:scale(.99)}
+.sum{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:12px}
+.sum div{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:10px 6px;text-align:center}
+.sum b{display:block;font-size:20px}.sum span{font-size:11px;color:var(--mut)}
+#splash{position:fixed;inset:0;background:#0b1220;z-index:99;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s}
+#splash .w{font-size:38px;font-weight:800;color:#e8edf7}#splash .w span{color:#22c55e}
+.road{width:200px;height:4px;background:#243049;border-radius:4px;margin-top:22px;overflow:hidden;position:relative}
+.road:after{content:"";position:absolute;left:-40%;width:40%;height:100%;background:#22c55e;border-radius:4px;animation:go 1s infinite linear}
+@keyframes go{to{left:100%}}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:var(--card2);color:var(--mut)}
+.on-dot{color:var(--ac)}
+@media (prefers-reduced-motion:reduce){.wheel svg,.banner.red,.road:after{animation:none}}
+</style>
+<script id="rt-pwa-v2">
+/* RavenTechs · Cartel "Instalar la app" v2 — Android/Chrome (botón Instalar) + iPhone/Safari (instrucciones). Se oculta si la app ya está instalada. */
+(function(){
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
+  if(standalone)return;
+  var DIAS=7*864e5, deferred=null, ua=navigator.userAgent||'';
+  var esIOS=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+  function descartado(){var t=parseInt(ls('rt_pwa_no')||'0',10);return t&&(Date.now()-t)<DIAS;}
+  function nombre(){var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');return (m&&m.content)||document.title||'la app';}
+  function color(){var m=document.querySelector('meta[name="theme-color"]');var c=m&&m.content;return (c&&/^#[0-9a-f]{6}$/i.test(c)&&parseInt(c.slice(1,3),16)+parseInt(c.slice(3,5),16)+parseInt(c.slice(5,7),16)<600)?c:'#0f1e3d';}
+  function offBottom(){var off=0;try{var els=document.body?document.body.querySelectorAll('*'):[];for(var k=0;k<els.length&&k<4000;k++){var e=els[k];if(e.id==='rt-pwa-banner')continue;var cs=getComputedStyle(e);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden')continue;var r=e.getBoundingClientRect();if(r.height>30&&r.height<160&&r.width>=innerWidth*0.8&&Math.abs(innerHeight-r.bottom)<2)off=Math.max(off,r.height);}}catch(x){}return off;}
+  function quitar(){var b=document.getElementById('rt-pwa-banner');if(b)b.remove();}
+  function mostrar(modo){
+    if(document.getElementById('rt-pwa-banner')||descartado())return;
+    var old=document.getElementById('bannerPWA');if(old)old.style.setProperty('display','none','important');
+    var b=document.createElement('div');b.id='rt-pwa-banner';b.setAttribute('role','dialog');
+    b.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000;background:'+color()+';color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.4);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+    b.style.bottom='calc('+(offBottom()+12)+'px + env(safe-area-inset-bottom,0px))';
+    var t=document.createElement('span');t.style.flex='1';
+    if(modo==='ios'){t.innerHTML='📲 Para instalar <b></b>: tocá <b>Compartir</b> <span style="font-size:17px">⬆️</span> y elegí <b>«Agregar a inicio»</b>.';t.getElementsByTagName('b')[0].textContent=nombre();}
+    else{t.innerHTML='📲 <b>Instalá '+nombre().replace(/[<>&]/g,'')+'</b> en tu teléfono para abrirla como una app.';}
+    b.appendChild(t);
+    if(modo!=='ios'){var i=document.createElement('button');i.type='button';i.textContent='Instalar';i.style.cssText='background:#f0b84a;color:#10203d;border:0;border-radius:10px;padding:9px 14px;font-weight:800;font-size:14px;cursor:pointer';
+      i.onclick=function(){if(!deferred)return;quitar();deferred.prompt();deferred.userChoice.then(function(){deferred=null;}).catch(function(){});};b.appendChild(i);}
+    var x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Cerrar');x.textContent='✕';x.style.cssText='background:none;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:4px 6px';
+    x.onclick=function(){ls('rt_pwa_no',String(Date.now()));quitar();};b.appendChild(x);
+    (document.body||document.documentElement).appendChild(b);
+  }
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;setTimeout(function(){if(deferred)mostrar('android');},2000);});
+  window.addEventListener('appinstalled',function(){deferred=null;quitar();ls('rt_pwa_no',String(Date.now()+365*864e5-DIAS));});
+  if(esIOS){window.addEventListener('load',function(){setTimeout(function(){mostrar('ios');},3500);});}
+  window.__rtPWA2={mostrar:mostrar};
+})();
+</script>
+<script id="rt-login-v1">
+/* RavenTechs · Login v1 — (A) «Continuar con Google» arriba y email como segunda opción; (B) recuerda la cuenta Google para no volver a elegirla (login_hint). No toca datos. */
+(function(){
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  /* B — recordar la cuenta Google: se lee del usuario que Firebase ya guardó en el teléfono */
+  function capturar(){
+    try{
+      if(!indexedDB||!indexedDB.databases)return;
+      indexedDB.databases().then(function(l){
+        if(!l.some(function(d){return d.name==='firebaseLocalStorageDb';}))return;
+        var r=indexedDB.open('firebaseLocalStorageDb');
+        r.onsuccess=function(){var db=r.result;try{
+          if(!db.objectStoreNames.contains('firebaseLocalStorage')){db.close();return;}
+          var q=db.transaction('firebaseLocalStorage','readonly').objectStore('firebaseLocalStorage').getAll();
+          q.onsuccess=function(){var adm=false;(q.result||[]).forEach(function(it){var u=it&&it.value;
+            if(u&&u.email&&!u.isAnonymous&&(u.providerData||[]).some(function(p){return p.providerId==='google.com';}))ls('rt_google_email',u.email);
+            if(u&&u.email&&String(u.email).toLowerCase()==='rgaraventa@gmail.com'&&u.emailVerified===true)adm=true;});
+            try{if(adm)localStorage.setItem('rt_admin','1');else localStorage.removeItem('rt_admin');}catch(e){}
+            db.close();};
+        }catch(e){try{db.close();}catch(x){}}};
+      }).catch(function(){});
+    }catch(e){}
+  }
+  capturar();setInterval(capturar,8000);document.addEventListener('visibilitychange',capturar);
+  window.addEventListener('focus',capturar);
+  /* Puerta del panel interno: solo la cuenta admin (la seguridad real la dan las reglas de Firestore) */
+  window.rtIsAdmin=function(){capturar();return ls('rt_admin')==='1';};
+  window.rtHasHint=function(){return !!ls('rt_google_email');};
+  window.rtProv=function(p){var e=ls('rt_google_email');try{if(e&&p&&p.setCustomParameters)p.setCustomParameters({login_hint:e});}catch(x){}return p;};
+  /* A — Google primero */
+  var OR=/^(o|ó|or|—|-|–|o ingresá con|o ingresa con)$/i;
+  function visible(e){return !!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));}
+  function ordenar(){
+    var bs=[].slice.call(document.querySelectorAll('button'));
+    bs.forEach(function(g){
+      if(g.getAttribute('data-rt-login'))return;
+      var tx=(g.textContent||'').trim();
+      var esG=/google/i.test(g.id||'')||/google/i.test(typeof g.className==='string'?g.className:'')||(/google/i.test(tx)&&tx.length<60);
+      if(!esG)return;
+      var a=g.parentElement,F=null;
+      while(a&&a!==document.body){
+        var inp=a.querySelector('input[type=email],input[type=password],input[type=text],input:not([type])');
+        if(inp&&!g.contains(inp)){
+          var c=a.firstElementChild;F=null;
+          while(c){if(c.contains(inp)){F=c;break;}c=c.nextElementSibling;}
+          var G=g;while(G&&G.parentElement!==a)G=G.parentElement;
+          if(F&&G&&F!==G&&(F.compareDocumentPosition(G)&Node.DOCUMENT_POSITION_FOLLOWING)){
+            g.setAttribute('data-rt-login','1');
+            var prev=G.previousElementSibling;
+            if(prev&&prev!==F&&OR.test((prev.textContent||'').trim())&&!prev.querySelector('input,button'))prev.style.display='none';
+            G.style.marginBottom='10px';G.style.width='100%';
+            a.insertBefore(G,F);
+            var d=document.createElement('div');d.className='rt-or';
+            d.style.cssText='display:flex;align-items:center;gap:8px;margin:6px 0 12px;font-size:12px;opacity:.7;text-align:center';
+            d.innerHTML='<span style="flex:1;height:1px;background:currentColor;opacity:.35"></span>o con tu email<span style="flex:1;height:1px;background:currentColor;opacity:.35"></span>';
+            a.insertBefore(d,F);
+            return;
+          }
+          if(F)return;
+        }
+        a=a.parentElement;
+      }
+    });
+  }
+  function iniciar(){ordenar();try{var mo=new MutationObserver(function(){ordenar();});mo.observe(document.documentElement,{childList:true,subtree:true});setTimeout(function(){mo.disconnect();},20000);}catch(e){}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();
+</script>
+<script>/* Carteles al mostrar la app: «Prueba gratis» se oculta SOLO en la pantalla dividida (?muestra=1); «Modo demo» se oculta también al entrar desde vendedores (?vend=1, queda para la pestaña) */
+(function(){try{var q=new URLSearchParams(location.search),m=q.get('muestra')==='1';if(q.get('vend')==='1')sessionStorage.setItem('rt_vend','1');var v=m||sessionStorage.getItem('rt_vend')==='1',c='';if(m)c+='.banner.rt-prueba{display:none!important}';if(v)c+='.banner.rt-demo{display:none!important}';if(!c)return;var s=document.createElement('style');s.textContent=c;document.head.appendChild(s);}catch(e){}})();</script>
+<!-- RavenTechs · diseño base (solo aspecto) · manejAr en azul acero -->
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,700;112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style id="raventechs-base">
+@font-face{font-family:'RT Cifras';src:url('fuentes/rt-cifras.woff2') format('woff2');unicode-range:U+0030-0039,U+0024,U+002C,U+002E;font-display:swap}
+:root{--bg:#12161D;--card:#1B212B;--card2:#252C38;--tx:#EDF0F5;--mut:#9AA3B2;--bd:#333C4A;--bar:#3A4658;
+  --ac:#93B4D4;--on-ac:#0E1C2A;--ok:#4CC38A;--amb:#F2B84B;--red:#F07A6A;
+  --rt-font:'RT Cifras','Atkinson Hyperlegible',system-ui,sans-serif;--rt-display:'Archivo',system-ui,sans-serif;
+  --rt-edge:color-mix(in srgb,var(--ac) 72%,#000);--rt-drop:color-mix(in srgb,var(--ac) 55%,#000)}
+[data-theme=light]{--bg:#EEF1F5;--card:#FFFFFF;--card2:#E3E8EF;--tx:#141A23;--mut:#566173;--bd:#C9D1DD;--bar:#B9C4D3;
+  --ac:#2F5A80;--on-ac:#FFFFFF;--ok:#1E8550;--amb:#9A6414;--red:#B4362A}
+html,body,button,input,select{font-family:var(--rt-font)!important}
+.logo,.big,.btn,.sh h3,h4,.kpi b,.sum b,input.money,#splash .w{font-family:var(--rt-display)!important;font-stretch:112%}
+.logo{letter-spacing:0!important}
+header{border-bottom:1px solid var(--bd)}
+.ib{box-shadow:0 2px 0 var(--bd)}
+.ib:active{transform:translateY(2px);box-shadow:none}
+.card{border-radius:14px!important;box-shadow:none!important}
+/* teclas */
+.btn{background:var(--ac)!important;color:var(--on-ac)!important;border:1.5px solid var(--rt-edge)!important;box-shadow:0 3px 0 var(--rt-drop)!important;border-radius:14px!important;transition:transform .08s,box-shadow .08s}
+.btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--rt-drop)!important}
+.btn.xl{box-shadow:0 4px 0 var(--rt-drop)!important}
+.btn.amb{background:var(--amb)!important;color:#241600!important;border-color:color-mix(in srgb,var(--amb) 72%,#000)!important;box-shadow:0 3px 0 color-mix(in srgb,var(--amb) 55%,#000)!important}
+.btn.red{background:var(--red)!important;color:#fff!important;border-color:color-mix(in srgb,var(--red) 72%,#000)!important;box-shadow:0 3px 0 color-mix(in srgb,var(--red) 55%,#000)!important}
+[data-theme=dark] .btn.red{color:#2A0A06!important}
+.btn.sec{background:var(--card2)!important;color:var(--tx)!important;border-color:var(--bd)!important;box-shadow:0 3px 0 var(--bd)!important}
+.chip{box-shadow:0 2px 0 var(--bd)}
+.chip.on{background:var(--ac)!important;border-color:var(--rt-edge)!important;color:var(--on-ac)!important;box-shadow:0 2px 0 var(--rt-drop)}
+.link{color:var(--ac)!important}
+input:focus,select:focus{outline:2px solid var(--ac);outline-offset:1px}
+nav button.on{color:var(--ac)!important}
+nav button.on i{transform:translateY(-1px)}
+/* ganancias en verde, el resto en azul acero */
+.pos,.on-dot{color:var(--ok)!important}
+.st.ok{background:color-mix(in srgb,var(--ok) 18%,transparent)!important;color:var(--ok)!important}
+.bt .s{color:var(--ok)!important}
+.bb.hi{background:var(--ac)!important}
+#splash{background:var(--bg)!important}
+#splash .w{color:var(--tx)!important}#splash .w span{color:var(--ac)!important}
+.road{background:var(--bd)!important}.road:after{background:var(--ac)!important}
+.wheel{color:var(--ac)!important}
+:focus-visible{outline:3px solid var(--ac);outline-offset:2px}
+/* sello */
+.auth::after{content:"Hecho por RavenTechs";display:block;margin:18px auto 8px;padding-left:22px;width:max-content;
+  font:600 13px/18px var(--rt-display);font-stretch:112%;color:var(--mut);
+  background:no-repeat left center/18px 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23768194' d='M6 30 L18 14 Q24 7 32 10 L44 14 L33 18 Q36 26 30 33 L22 41 L20 33 L10 36 Z'/%3E%3C/svg%3E")}
+@media (prefers-reduced-motion:reduce){.btn,.ib{transition:none}}
+</style>
+</head>
+<body>
+<div id="splash"><div class="w">manej<span>Ar</span></div><div class="road"></div></div>
+<header>
+  <div class="hl">
+    <button class="wheel" onclick="openAdminPin()" aria-label="Administración">
+      <svg viewBox="0 0 100 100" width="32" height="32" fill="none" stroke="currentColor" stroke-linecap="round"><circle cx="50" cy="50" r="42" stroke-width="9"/><circle cx="50" cy="50" r="10" fill="currentColor" stroke="none"/><path d="M8 50h32M60 50h32M50 60v32" stroke-width="9"/></svg>
+    </button>
+    <div class="logo">manej<span>Ar</span></div><span class="badge" id="rolBadge"></span>
+  </div>
+  <button class="ib" onclick="toggleTema()" id="temaBtn">🌙</button>
+</header>
+<main id="view"></main>
+<nav id="nav"></nav>
+<div id="ov"></div>
+<div id="toast"></div>
+
+
+
+
+<script>
+'use strict';
+/* ====== CONFIG ====== */
+const DEMO=/[?&]demo=1/.test(location.search);
+const VER='2.5.1', KEY=DEMO?'manejar_demo':'manejar_v1', ADMIN_PIN='', ADMIN_EMAIL='rgaraventa@gmail.com', DAY=864e5, DEMO_DIAS=14;
+const FB={apiKey:'AIzaSyBaoM5gbWV5DrRQ7tIUyEPE5oyR6H8hnBw',authDomain:'manejar-dfdd4.firebaseapp.com',projectId:'manejar-dfdd4',storageBucket:'manejar-dfdd4.firebasestorage.app',messagingSenderId:'409587508261',appId:'1:409587508261:web:15e0e6f6f28f18dfd90bcc'};
+const FB_ON=FB.apiKey!=='REEMPLAZAR' && typeof firebase!=='undefined' && !DEMO;
+const WHATSAPP='5491136547592'; /* número con código de país, ej 5491122334455 */
+const PLATS=['Uber','Didi','Cabify','Otro'];
+const CAT_COMB=['Nafta','GNC','Diésel'];
+const CAT_VAR=['Peaje','Lavado','Mantenimiento','Comida','Otro'];
+const DIAS=['Dom','Lun','Mar','Mié','Jue','Vie','Sáb'];
+const DIAS_L=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+
+/* ====== ESTADO ====== */
+let S={r:[],uid:null,acct:null,cfg:{nombre:'',vehiculo:'',com:{Uber:25,Didi:20,Cabify:20,Otro:0},tema:'dark',lastPlat:'Uber',lastPago:'Efectivo'},flota:{id:null,rol:null}};
+try{const x=JSON.parse(localStorage.getItem(KEY)||'null');if(x){S=Object.assign(S,x);S.cfg=Object.assign({},S.cfg,x.cfg||{});S.cfg.com=Object.assign({Uber:25,Didi:20,Cabify:20,Otro:0},(x.cfg||{}).com||{});S.flota=x.flota||{id:null,rol:null};}}catch(e){}
+let tab='inicio',per='hoy',fper='hoy',hf='todo',SEL={},FD=[],FM={choferes:{}},unsubA=null,unsubB=null,unsubAcct=null,unsubUL=null,auth=null,db=null,me=null;
+let gate=FB_ON?'boot':'app', bmotivo='sin', amode='login', amail='', abusy=false, pendingNombre='', ADMIN_OK=false, pinFails=0, pinLock=0, syncDone=false;
+let UL=[],uq='',uf='todo';
+
+/* ====== UTIL ====== */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,6);
+const fmt=n=>{n=Math.round(n||0);return (n<0?'-':'')+'$'+Math.abs(n).toLocaleString('es-AR');};
+const fmtK=n=>{n=Math.round(n);return n>=1000?(n/1000).toFixed(n>=10000?0:1).replace('.0','')+'k':String(n);};
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isNaN(n)?NaN:n;};
+const hhmm=t=>new Date(t).toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'});
+const fdate=t=>new Date(t).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit'})+' '+hhmm(t);
+const fday=t=>t?new Date(t).toLocaleDateString('es-AR',{day:'2-digit',month:'2-digit',year:'numeric'}):'—';
+const horasStr=ms=>{const m=Math.floor(ms/6e4);return Math.floor(m/60)+'h '+String(m%60).padStart(2,'0')+'m';};
+const ago=t=>{if(!t)return 'sin viajes';const m=Math.floor((Date.now()-t)/6e4);return m<1?'recién':m<60?'hace '+m+' min':m<1440?'hace '+Math.floor(m/60)+' h':'hace '+Math.floor(m/1440)+' d';};
+const sod=ts=>{const d=new Date(ts);d.setHours(0,0,0,0);return d.getTime();};
+const toLocal=ts=>{const d=new Date(ts-new Date(ts).getTimezoneOffset()*6e4);return d.toISOString().slice(0,16);};
+const fromLocal=s=>new Date(s).getTime();
+function rango(p){const n=Date.now(),s=sod(n);if(p==='hoy')return[s,s+DAY];if(p==='ayer')return[s-DAY,s];if(p==='sem')return[s-6*DAY,s+DAY];const d=new Date(n);d.setDate(1);d.setHours(0,0,0,0);return[d.getTime(),s+DAY];}
+/* MODO DEMO (?demo=1): 4 semanas de datos de ejemplo, sin cuenta ni nube. Usa otra clave local: no toca datos reales. */
+function seedDemo(){
+  let a=20261024;const rnd=()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};
+  const H=36e5,D=864e5,now=Date.now(),r=[];let km=48200;
+  const hw=h=>h<6?0.2:h<7?1.1:h<10?1.7:h<12?1.0:h<15?0.6:h<17?0.9:h<20?1.6:h<23?1.9:0.8;
+  const df=[1.0,0.9,0.8,0.85,1.0,1.3,1.4]; /* dom..sáb */
+  const dayStart=new Date();dayStart.setHours(0,0,0,0);
+  for(let d=27;d>=0;d--){
+    const base=dayStart.getTime()-d*D,wd=new Date(base).getDay();
+    if(wd===0&&d%2===0)continue; /* algunos domingos descansa */
+    let ini,fin;
+    if(wd===5||wd===6){ini=base+14*H;fin=base+24.5*H;}else if(wd===0){ini=base+8*H;fin=base+16*H;}else{ini=base+6*H;fin=base+15*H;}
+    ini+=Math.round((rnd()-.5)*H*.6);fin+=Math.round((rnd()-.5)*H*.6);
+    const hoy=d===0;if(hoy){fin=now;ini=Math.min(ini,now-4.5*H);}
+    if(fin<=ini)continue;
+    const kmd=Math.round(((fin-ini)/H)*(15+rnd()*6));
+    r.push({id:uid(),t:'j',ts:ini,inicio:ini,kmIni:km,fin:hoy?null:fin,kmFin:hoy?null:km+kmd});
+    for(let t=ini;t<fin;){
+      const h=new Date(t).getHours(),rate=1.7*hw(h)*df[wd]*(0.8+rnd()*.4);
+      t+=Math.round(H/Math.max(rate,.35)*(0.6+rnd()*.8));if(t>=fin||t>now)break;
+      const u=rnd(),plat=u<.6?'Uber':u<.9?'Didi':'Cabify',com=S.cfg.com[plat]||0;
+      const monto=Math.round((2800+rnd()*4800)*(hw(h)>1.5?1.15:1)/100)*100;
+      r.push({id:uid(),t:'v',ts:t,monto,plat,pago:rnd()<.4?'Efectivo':'Digital',com,comMonto:monto*com/100});
+    }
+    if(!hoy&&d%2===1)r.push({id:uid(),t:'g',sub:'Combustible',ts:ini+H,monto:Math.round((20000+rnd()*9000)/100)*100,cat:CAT_COMB[0],litros:Math.round(28+rnd()*8)});
+    if(!hoy&&wd===3)r.push({id:uid(),t:'g',sub:'Varios',ts:ini+2*H,monto:9000,cat:CAT_VAR[1],nota:'Lavado'});
+    if(!hoy&&wd===1)r.push({id:uid(),t:'g',sub:'Varios',ts:ini+3*H,monto:Math.round(3000+rnd()*3000),cat:CAT_VAR[0],nota:'Peaje'});
+    if(!hoy)km+=kmd;
+  }
+  S.r=r;S.uid=null;S.cfg.nombre='Carlos (demo)';S.cfg.vehiculo='Chevrolet Cronos';}
+if(DEMO)seedDemo();
+function save(){S.upd=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('No se pudo guardar en el teléfono');}}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast.t);toast.t=setTimeout(()=>t.classList.remove('show'),2600);}
+
+/* ====== MUESTRARIO (pantalla doble) ======
+   muestrario.html abre la demo dos veces: arriba el dueño de la flota (?demo=1&muestra=1&vista=dueno) y abajo el chofer
+   (?demo=1&muestra=1&vista=chofer). Lo que carga el chofer se guarda en una clave local compartida y el dueño lo ve en la
+   solapa Flota al instante (evento storage + BroadcastChannel). Todo es demo: sin cuenta ni nube. Sin muestra=1 no cambia nada. */
+const _MQ=new URLSearchParams(location.search);
+const MUESTRA=DEMO&&_MQ.get('muestra')==='1';
+const MVISTA=MUESTRA&&_MQ.get('vista')==='dueno'?'dueno':'chofer';
+const MKEY='manejar_muestra_chofer',MDIA=new Date().toDateString();
+let mCanal=null;try{if(MUESTRA)mCanal=new BroadcastChannel(MKEY);}catch(e){}
+function mLeer(){try{const j=JSON.parse(localStorage.getItem(MKEY)||'null');return j&&j.dia===MDIA&&Array.isArray(j.r)?j.r:null;}catch(e){return null;}}
+function mGuardar(){try{localStorage.setItem(MKEY,JSON.stringify({dia:MDIA,r:S.r}));if(mCanal)mCanal.postMessage(1);}catch(e){}}
+function mAvisar(txt){if(parent===window)return;try{parent.postMessage({rtMuestra:true,tipo:'marca',txt,vista:MVISTA},location.origin);}catch(e){}}
+/* el dueño arma su flota de ejemplo: Carlos (lo que carga la pantalla de abajo) y dos choferes más */
+function mArmarFlota(){
+  const rc=mLeer()||S.r,base=mArmarFlota.base=mArmarFlota.base||S.r.slice(),ext=(id,f,dt)=>base.map(r=>Object.assign({},r,{id:id+r.id,ts:r.ts+dt,inicio:r.inicio&&r.inicio+dt,fin:r.fin&&r.fin+dt,
+    monto:r.monto?Math.round(r.monto*f/100)*100:r.monto,comMonto:r.comMonto?r.comMonto*f:r.comMonto,choferUid:id})).filter(r=>r.ts<=Date.now());
+  FM={limiteChoferes:5,choferes:{carlos:{nombre:'Carlos',vehiculo:'Chevrolet Cronos'},ana:{nombre:'Ana',vehiculo:'Toyota Etios'},luis:{nombre:'Luis',vehiculo:'Fiat Cronos GNC'}}};
+  FD=rc.map(r=>Object.assign({},r,{choferUid:'carlos'})).concat(ext('ana',.85,-25*6e4),ext('luis',1.1,-50*6e4));
+}
+if(MUESTRA){
+  if(MVISTA==='chofer'){
+    const g=mLeer();if(g)S.r=g;else mGuardar();
+    const _save=save;save=function(){_save();mGuardar();};
+    const _ups=upsert;upsert=function(rec){const nuevo=!S.r.some(x=>x.id===rec.id);_ups(rec);
+      if(nuevo)mAvisar(rec.t==='v'?'Viaje '+fmt(rec.monto)+' · '+rec.plat:rec.t==='g'?(rec.sub||'Gasto')+' '+fmt(rec.monto):rec.t==='j'?'Arrancó la jornada':'Nuevo registro');};
+  }else{
+    S.flota={id:'DEMO24',rol:'owner'};S.cfg.nombre='Remises del Oeste';tab='flota';fper='sem';mArmarFlota();
+    const rec=()=>{mArmarFlota();if(tab==='flota')render();};
+    window.addEventListener('storage',e=>{if(e.key===MKEY)rec();});if(mCanal)mCanal.onmessage=rec;
+  }
+}
+
+/* ====== CÁLCULOS ======
+   neto = cobrado − comisión de la plataforma  ("ingreso del trabajo")
+   gan  = neto − gastos                        ("lo que te queda")  ← NO se usa en gráficas de rendimiento */
+function calc(rs,a,b){
+  const o={bruto:0,com:0,efec:0,dig:0,comb:0,varios:0,viajes:0,horas:0,km:0,abierta:false,ultimo:0};
+  for(const r of rs){
+    if(r.t==='j'&&!r.fin)o.abierta=true;
+    if(r.ts<a||r.ts>=b)continue;
+    if(r.t==='v'){o.viajes++;o.bruto+=r.monto;o.com+=r.comMonto||0;if(r.pago==='Efectivo')o.efec+=r.monto;else o.dig+=r.monto;if(r.ts>o.ultimo)o.ultimo=r.ts;}
+    else if(r.t==='g'){if(r.sub==='Combustible')o.comb+=r.monto;else o.varios+=r.monto;}
+    else if(r.t==='j'){o.horas+=Math.max(0,((r.fin||Date.now())-r.inicio)/36e5);if(r.fin&&r.kmFin>=r.kmIni)o.km+=r.kmFin-r.kmIni;}
+  }
+  o.gastos=o.comb+o.varios;o.neto=o.bruto-o.com;o.gan=o.neto-o.gastos;
+  o.efecMano=o.efec-o.gastos;o.digCobrar=o.dig-o.com;
+  o.ph=o.horas>0.05?o.neto/o.horas:0;o.pk=o.km>0?o.neto/o.km:0;
+  return o;
+}
+const MET={
+  gan:{n:'Ingreso del trabajo',f:c=>c.neto,fm:fmt,ok:c=>c.viajes>0},
+  hora:{n:'Ingreso por hora',f:c=>c.ph,fm:v=>fmt(v)+'/h',ok:c=>c.horas>0.05&&c.viajes>0},
+  km:{n:'Ingreso por km',f:c=>c.pk,fm:v=>fmt(v)+'/km',ok:c=>c.km>0&&c.viajes>0},
+  via:{n:'Viajes',f:c=>c.viajes,fm:v=>String(Math.round(v)),ok:c=>c.viajes>0}
+};
+function serie(k,dias){const s=sod(Date.now()),out=[];for(let i=dias-1;i>=0;i--){const a=s-i*DAY,c=calc(S.r,a,a+DAY);out.push({l:DIAS[new Date(a).getDay()],v:MET[k].ok(c)?MET[k].f(c):0,hi:i===0,ok:MET[k].ok(c),a});}return out;}
+function promSerie(ser){const o=ser.filter(x=>x.ok);return o.length?o.reduce((s,x)=>s+x.v,0)/o.length:0;}
+function porDiaSemana(k){const s=sod(Date.now()),sum=Array(7).fill(0),n=Array(7).fill(0);
+  for(let i=0;i<56;i++){const a=s-i*DAY,c=calc(S.r,a,a+DAY);if(MET[k].ok(c)){const d=new Date(a).getDay();sum[d]+=MET[k].f(c);n[d]++;}}
+  return DIAS.map((l,d)=>({l,v:n[d]?sum[d]/n[d]:0,n:n[d]}));}
+function horarios(){const from=Date.now()-60*DAY,inc=Array(24).fill(0),wk=Array(24).fill(0);
+  for(const r of S.r){if(r.ts<from)continue;
+    if(r.t==='v')inc[new Date(r.ts).getHours()]+=r.monto-(r.comMonto||0);
+    else if(r.t==='j'){let t=r.inicio;const f=r.fin||Date.now();while(t<f){const d=new Date(t),nx=new Date(t);nx.setMinutes(0,0,0);nx.setHours(d.getHours()+1);const e=Math.min(nx.getTime(),f);wk[d.getHours()]+=(e-t)/36e5;t=e;}}}
+  return inc.map((v,h)=>({h,ph:wk[h]>=1?v/wk[h]:null,hrs:wk[h]}));}
+function franjas(){return horarios().filter(x=>x.ph!==null).sort((a,b)=>b.ph-a.ph);}
+function horasHoy(){const s=sod(Date.now()),inc={};let min=24,max=-1;
+  for(const r of S.r){if(r.ts<s||r.ts>=s+DAY)continue;
+    if(r.t==='v'){const h=new Date(r.ts).getHours();inc[h]=(inc[h]||0)+r.monto-(r.comMonto||0);min=Math.min(min,h);max=Math.max(max,h);}
+    else if(r.t==='j'){const h=new Date(r.inicio).getHours();min=Math.min(min,h);max=Math.max(max,r.fin?new Date(r.fin).getHours():new Date().getHours());}}
+  if(max<0)return [];const out=[];let bh=-1,bv=0;for(let h=min;h<=max;h++)if((inc[h]||0)>bv){bv=inc[h];bh=h;}
+  for(let h=min;h<=max;h++)out.push({l:String(h),v:inc[h]||0,hi:h===bh});return out;}
+function ritmo(k){const s=sod(Date.now()),hoy=calc(S.r,s,s+DAY);let sum=0,n=0;
+  for(let i=1;i<=7;i++){const a=s-i*DAY,c=calc(S.r,a,a+DAY);if(MET[k].ok(c)){sum+=MET[k].f(c);n++;}}
+  return {v:MET[k].f(hoy),avg:n?sum/n:0,n,ok:MET[k].ok(hoy)&&hoy.horas>=0.25,hoy};}
+function jornadaAbierta(){return S.r.find(r=>r.t==='j'&&!r.fin);}
+function ultimoKm(){const j=S.r.filter(r=>r.t==='j'&&r.fin).sort((a,b)=>b.ts-a.ts)[0];return j?j.kmFin:'';}
+
+/* ====== GRÁFICOS ====== */
+function bars(items,fm,opt){opt=opt||{};const n=items.length,mx=Math.max(1,...items.map(i=>Math.max(0,i.v)),opt.avg||0);
+  const cols=items.map(i=>{const p=Math.max(0,i.v)/mx*100;const show=i.v>0&&(n<=8||i.hi);
+    return `<div class="bw"><span class="bv" style="bottom:calc(${p}% + 3px)">${show?esc(fm(i.v)):''}</span><div class="bb ${i.hi?'hi':''}" style="height:${i.v>0?Math.max(p,2):0}%"></div></div>`;}).join('');
+  const labs=items.map(i=>`<div class="bl">${esc(i.l)}</div>`).join('');
+  const avg=opt.avg>0?`<div class="avg" style="bottom:${opt.avg/mx*100}%"><span>prom. ${esc(fm(opt.avg))}</span></div>`:'';
+  return `<div class="chart"><div class="plot">${cols}${avg}</div><div class="labs">${labs}</div></div>`;}
+function donut(c){if(c.bruto<=0)return '<div class="donut" style="background:var(--card2)"></div>';
+  const pc=c.com/c.bruto*100,pg=c.gastos/c.bruto*100,pn=Math.max(0,100-pc-pg);
+  return `<div class="donut" style="background:conic-gradient(var(--amb) 0 ${pc}%,var(--red) ${pc}% ${pc+pg}%,var(--ac) ${pc+pg}% ${pc+pg+pn}%)"></div>`;}
+function delta(r,fm){if(!r.ok)return '<span class="mut">se calcula con más datos</span>';
+  let d='';if(r.avg>0){const p=(r.v-r.avg)/r.avg*100;d=` <span class="${p>=0?'pos':'neg'}" style="font-weight:700">${p>=0?'▲':'▼'} ${Math.abs(p).toFixed(0)}%</span>`;}
+  return `<span class="mut">prom. 7 días ${r.avg>0?fm(r.avg):'—'}</span>${d}`;}
+
+/* ====== UI BASE ====== */
+function sheet(h){$('#ov').innerHTML=`<div class="ov" onclick="if(event.target===this)closeSheet()"><div class="sh">${h}</div></div>`;}
+function closeSheet(){$('#ov').innerHTML='';}
+function chips(g,opts,sel){return `<div class="chips" id="ch_${g}">`+opts.map(o=>`<button type="button" class="chip ${String(o)===String(sel)?'on':''}" onclick="selChip('${g}','${o}',this)">${esc(o)}</button>`).join('')+'</div>';}
+function selChip(g,v,el){SEL[g]=v;el.parentNode.querySelectorAll('.chip').forEach(x=>x.classList.remove('on'));el.classList.add('on');}
+function go(t){tab=t;render();window.scrollTo(0,0);if(t==='admin')listenUsers();}
+function toggleTema(){S.cfg.tema=S.cfg.tema==='dark'?'light':'dark';save();applyTema();}
+function applyTema(){document.documentElement.setAttribute('data-theme',S.cfg.tema);$('#temaBtn').textContent=S.cfg.tema==='dark'?'🌙':'☀️';document.querySelector('meta[name=theme-color]').content=S.cfg.tema==='dark'?'#0b1220':'#f3f5f9';}
+
+/* ====== ALTA / EDICIÓN ====== */
+function upsert(rec){const i=S.r.findIndex(x=>x.id===rec.id);if(i>=0)S.r[i]=rec;else S.r.push(rec);save();pushRec(rec);}
+function delRec(id){const r=S.r.find(x=>x.id===id);if(!r)return;if(!confirm('¿Eliminar este registro?'))return;S.r=S.r.filter(x=>x.id!==id);save();dropRec(id);closeSheet();render();toast('Eliminado');}
+const delBtn=id=>id?`<button class="btn red" onclick="delRec('${id}')">Eliminar</button>`:'';
+const tsField=r=>r?`<label>Fecha y hora</label><input type="datetime-local" id="f_ts" value="${toLocal(r.ts)}">`:'';
+
+function openViaje(id){const r=id?S.r.find(x=>x.id===id):null;
+  SEL.plat=r?r.plat:S.cfg.lastPlat;SEL.pago=r?r.pago:S.cfg.lastPago;
+  sheet(`<h3>${r?'Editar viaje':'Nuevo viaje'}</h3><label>Importe cobrado</label>
+  <input class="money" id="f_monto" type="number" inputmode="decimal" placeholder="$ 0" value="${r?r.monto:''}">
+  <label>Plataforma</label>${chips('plat',PLATS,SEL.plat)}
+  <label>Cómo te pagaron</label>${chips('pago',['Efectivo','Digital'],SEL.pago)}
+  ${tsField(r)}<button class="btn" onclick="saveViaje('${id||''}')">Guardar viaje</button>${delBtn(id)}`);
+  if(!r)setTimeout(()=>{const e=$('#f_monto');if(e)e.focus();},120);}
+function saveViaje(id){const monto=num($('#f_monto').value);if(!(monto>0))return toast('Ingresá el importe');
+  const old=id?S.r.find(x=>x.id===id):null,com=S.cfg.com[SEL.plat]||0;
+  const rec={id:id||uid(),t:'v',ts:old?fromLocal($('#f_ts').value):Date.now(),monto,plat:SEL.plat,pago:SEL.pago,com,comMonto:monto*com/100};
+  if(!old){S.cfg.lastPlat=SEL.plat;S.cfg.lastPago=SEL.pago;}
+  upsert(rec);closeSheet();render();toast('Viaje guardado · neto '+fmt(monto-rec.comMonto));}
+
+function openGasto(sub,id){const r=id?S.r.find(x=>x.id===id):null;sub=r?r.sub:sub;const comb=sub==='Combustible';
+  SEL.cat=r?r.cat:(comb?CAT_COMB[0]:CAT_VAR[0]);
+  sheet(`<h3>${r?'Editar ':'Nuevo '}${comb?'combustible':'gasto'}</h3><label>Importe</label>
+  <input class="money" id="f_monto" type="number" inputmode="decimal" placeholder="$ 0" value="${r?r.monto:''}">
+  <label>${comb?'Tipo':'Categoría'}</label>${chips('cat',comb?CAT_COMB:CAT_VAR,SEL.cat)}
+  ${comb?`<label>Litros / m³ (opcional)</label><input id="f_lit" type="number" inputmode="decimal" value="${r&&r.litros?r.litros:''}">`:`<label>Nota (opcional)</label><input id="f_nota" maxlength="60" value="${esc(r&&r.nota||'')}">`}
+  ${tsField(r)}<button class="btn amb" onclick="saveGasto('${sub}','${id||''}')">Guardar</button>${delBtn(id)}`);
+  if(!r)setTimeout(()=>{const e=$('#f_monto');if(e)e.focus();},120);}
+function saveGasto(sub,id){const monto=num($('#f_monto').value);if(!(monto>0))return toast('Ingresá el importe');
+  const old=id?S.r.find(x=>x.id===id):null;
+  const rec={id:id||uid(),t:'g',sub,ts:old?fromLocal($('#f_ts').value):Date.now(),monto,cat:SEL.cat};
+  if(sub==='Combustible'){const l=num($('#f_lit').value);rec.litros=l>0?l:null;}else rec.nota=($('#f_nota').value||'').slice(0,60);
+  upsert(rec);closeSheet();render();toast('Guardado');}
+
+function openJornada(){const j=jornadaAbierta();
+  if(!j){sheet(`<h3>Iniciar jornada</h3><label>Kilómetros del auto ahora (odómetro)</label>
+    <input class="money" id="f_km" type="number" inputmode="numeric" placeholder="km" value="${ultimoKm()}">
+    <button class="btn" onclick="iniciarJ()">Iniciar jornada</button>`);setTimeout(()=>{const e=$('#f_km');if(e)e.select();},120);}
+  else{sheet(`<h3>Cerrar jornada</h3><p class="mut">Iniciaste a las ${hhmm(j.inicio)} con ${j.kmIni} km.</p><label>Kilómetros del auto ahora (odómetro)</label>
+    <input class="money" id="f_km" type="number" inputmode="numeric" placeholder="km">
+    <button class="btn red" onclick="cerrarJ('${j.id}')">Cerrar jornada</button>`);setTimeout(()=>{const e=$('#f_km');if(e)e.focus();},120);}}
+function iniciarJ(){const km=num($('#f_km').value);if(!(km>=0))return toast('Ingresá los km');
+  upsert({id:uid(),t:'j',ts:Date.now(),inicio:Date.now(),kmIni:km,fin:null,kmFin:null});closeSheet();render();toast('Jornada iniciada');}
+function cerrarJ(id){const j=S.r.find(x=>x.id===id),km=num($('#f_km').value);if(!(km>=j.kmIni))return toast('Los km finales deben ser mayores o iguales a '+j.kmIni);
+  upsert(Object.assign({},j,{fin:Date.now(),kmFin:km}));closeSheet();render();toast('Jornada cerrada · '+(km-j.kmIni)+' km');}
+function openEditJ(id){const j=S.r.find(x=>x.id===id);
+  sheet(`<h3>Editar jornada</h3><label>Inicio</label><input type="datetime-local" id="f_ini" value="${toLocal(j.inicio)}">
+  <label>Km inicial</label><input id="f_ki" type="number" inputmode="numeric" value="${j.kmIni}">
+  <label>Fin (vacío = jornada abierta)</label><input type="datetime-local" id="f_fin" value="${j.fin?toLocal(j.fin):''}">
+  <label>Km final</label><input id="f_kf" type="number" inputmode="numeric" value="${j.kmFin==null?'':j.kmFin}">
+  <button class="btn" onclick="saveEditJ('${id}')">Guardar</button>${delBtn(id)}`);}
+function saveEditJ(id){const ini=fromLocal($('#f_ini').value),ki=num($('#f_ki').value),finS=$('#f_fin').value,kf=num($('#f_kf').value);
+  if(isNaN(ini)||isNaN(ki))return toast('Revisá inicio y km inicial');
+  let fin=null,kmFin=null;if(finS){fin=fromLocal(finS);kmFin=kf;if(fin<=ini||!(kf>=ki))return toast('Revisá fin y km final');}
+  upsert({id,t:'j',ts:ini,inicio:ini,kmIni:ki,fin,kmFin});closeSheet();render();}
+function openEdit(id){const r=S.r.find(x=>x.id===id);if(!r)return;if(r.t==='v')openViaje(id);else if(r.t==='g')openGasto(r.sub,id);else openEditJ(id);}
+
+/* ====== DETALLE DE MÉTRICA ====== */
+function openMetric(k){
+  const M=MET[k],s=sod(Date.now()),hoy=calc(S.r,s,s+DAY),ayer=calc(S.r,s-DAY,s);
+  const vh=M.f(hoy),va=M.f(ayer);
+  let cmp='<span class="mut">Todavía no hay datos suficientes hoy para comparar con ayer</span>';
+  if(M.ok(hoy)&&M.ok(ayer)&&va>0){const d=(vh-va)/va*100;cmp=`<b class="${d>=0?'pos':'neg'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(0)}%</b> <span class="mut">vs ayer (${M.fm(va)})</span>`;}
+  const ser=serie(k,7),dw=porDiaSemana(k),best=dw.filter(x=>x.n>0).sort((a,b)=>b.v-a.v)[0];
+  const okSer=ser.filter(x=>x.ok).sort((a,b)=>b.v-a.v)[0];
+  let extra='';
+  if(best)extra+=`<div class="row"><span>🏆 Mejor día de la semana</span><b>${DIAS_L[DIAS.indexOf(best.l)]} · ${M.fm(best.v)}</b></div>`;
+  if(okSer)extra+=`<div class="row"><span>⭐ Mejor día de estos 7</span><b>${DIAS_L[new Date(okSer.a).getDay()]} · ${M.fm(okSer.v)}</b></div>`;
+  let fr='';
+  if(k==='hora'){const f=franjas();if(f.length){fr=`<div class="card" style="margin-top:12px"><b>Mejores franjas horarias</b><div class="mut" style="margin-bottom:6px">Ingreso por hora trabajada (después de comisiones, sin gastos), últimos 60 días</div>`+
+    f.slice(0,3).map((x,i)=>`<div class="row"><span>${['🥇','🥈','🥉'][i]} ${x.h}–${(x.h+1)%24} hs</span><b>${fmt(x.ph)}/h</b></div>`).join('')+
+    (f.length>3?`<div class="row"><span class="mut">Peor franja: ${f[f.length-1].h}–${(f[f.length-1].h+1)%24} hs</span><span class="mut">${fmt(f[f.length-1].ph)}/h</span></div>`:'')+'</div>';}
+    else fr='<p class="mut">Necesitás algunas jornadas con viajes para ver las mejores franjas.</p>';}
+  if(k==='km'){const w=[...ser].filter(x=>x.ok).sort((a,b)=>a.v-b.v)[0];if(w&&okSer&&w!==okSer)extra+=`<div class="row"><span>📉 Día más flojo (7 días)</span><b>${DIAS_L[new Date(w.a).getDay()]} · ${M.fm(w.v)}</b></div>`;}
+  const f1=v=>k==='via'?String(Math.round(v)):fmtK(v);
+  const nota=k==='via'?'':'<div class="cap" style="margin-top:8px">Después de comisiones de la plataforma. Los gastos (combustible, peajes) no se descuentan acá: se ven en “Lo que te queda”.</div>';
+  sheet(`<h3>${M.n}</h3><div class="big ${vh<0?'neg':''}">${M.fm(vh)}</div><div class="mut">hoy (en curso)</div><div style="margin-top:4px">${cmp}</div>${nota}
+  <div class="card" style="margin-top:12px"><b>Últimos 7 días</b>${bars(ser,f1,{avg:promSerie(ser)})}</div>
+  <div class="card"><b>Promedio por día de la semana</b><div class="mut">Últimas 8 semanas</div>${bars(dw.map(x=>({l:x.l,v:x.v,hi:!!best&&x.l===best.l})),k==='via'?(v=>v.toFixed(0)):fmtK)}</div>
+  ${extra?`<div class="card">${extra}</div>`:''}${fr}<button class="btn sec" onclick="closeSheet()">Cerrar</button>`);
+}
+
+/* ====== CUENTA / ACCESO ====== */
+function esAdminCuenta(){return !!(me&&me.email&&me.email.toLowerCase()===ADMIN_EMAIL);}
+function acceso(){
+  if(esAdminCuenta())return {ok:true,tipo:'admin'};
+  const a=S.acct;if(!a)return {ok:false,motivo:'sin'};
+  if(a.estado==='bloqueado')return {ok:false,motivo:'bloqueado'};
+  if(!a.vence||Date.now()>=a.vence)return {ok:true,tipo:'vencida',dias:0,antes:a.estado==='demo'?'demo':'vencida'};
+  return {ok:true,tipo:a.estado,dias:Math.ceil((a.vence-Date.now())/DAY)};}
+function evaluarAcceso(){
+  if(!me){gate='auth';render();return;}
+  const a=acceso();
+  if(a.ok){const era=gate;gate='app';if(era!=='app'&&!syncDone){syncDone=true;syncNube();if(S.flota.id){listenFlota();if(S.flota.rol==='driver')syncAll();}}}
+  else{gate='block';bmotivo=a.motivo;}
+  render();}
+function stopAcct(){if(unsubAcct){unsubAcct();unsubAcct=null;}if(unsubUL){unsubUL();unsubUL=null;}if(unsubA){unsubA();unsubA=null;}if(unsubB){unsubB();unsubB=null;}}
+async function fbInit(){
+  if(!FB_ON)return;
+  try{firebase.initializeApp(FB);auth=firebase.auth();db=firebase.firestore();
+    db.enablePersistence({synchronizeTabs:true}).catch(()=>{});
+    auth.getRedirectResult().catch(e=>{if(e&&e.code&&!/no-auth-event/.test(e.code))toast(authMsg(e));});
+    auth.onAuthStateChanged(onAuth);
+    setTimeout(()=>{if(gate==='boot')evaluarAcceso();},9000);
+  }catch(e){console.warn('Firebase no disponible',e);gate='block';bmotivo='sin';render();}
+}
+function onAuth(u){
+  me=u;stopAcct();syncDone=false;
+  if(!u){S.acct=null;ADMIN_OK=false;save();gate='auth';render();return;}
+  amode='login';tab='inicio';
+  if(S.uid&&S.uid!==u.uid){S.r=[];S.acct=null;S.flota={id:null,rol:null};}
+  S.uid=u.uid;save();
+  if(esAdminCuenta()){evaluarAcceso();}
+  listenAcct(u);}
+function listenAcct(u){
+  const ref=db.collection('usuarios').doc(u.uid);let creando=false;
+  unsubAcct=ref.onSnapshot(async sn=>{
+    if(!sn.exists){
+      if(sn.metadata&&sn.metadata.fromCache)return;
+      if(creando)return;creando=true;
+      try{await ref.set({email:u.email,nombre:pendingNombre||S.cfg.nombre||(u.displayName||'').slice(0,30),estado:'demo',vence:Date.now()+DEMO_DIAS*DAY,creado:Date.now()});}catch(e){console.warn(e);}
+      creando=false;return;}
+    S.acct=sn.data();save();evaluarAcceso();
+  },err=>{console.warn(err);evaluarAcceso();});}
+async function verificarPago(){
+  if(!db||!me)return;toast('Verificando…');
+  try{const sn=await db.collection('usuarios').doc(me.uid).get({source:'server'});if(sn.exists){S.acct=sn.data();save();}evaluarAcceso();
+    if(gate==='block')toast('Todavía no figura tu activación');}catch(e){toast('Sin conexión. Probá de nuevo con internet.');}}
+function authMsg(e){const c=(e&&e.code)||'';
+  if(/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c))return 'Email o contraseña incorrectos';
+  if(/email-already/.test(c))return 'Ese email ya tiene cuenta. Probá ingresar.';
+  if(/weak-password/.test(c))return 'La contraseña debe tener al menos 6 caracteres';
+  if(/invalid-email/.test(c))return 'El email no es válido';
+  if(/popup-closed|cancelled-popup|user-cancelled/.test(c))return 'Ingreso con Google cancelado';
+  if(/account-exists-with-different/.test(c))return 'Ese email ya se registró con contraseña. Ingresá con tu email y contraseña.';
+  if(/unauthorized-domain/.test(c))return 'Dominio no autorizado en Firebase';
+  if(/operation-not-allowed/.test(c))return 'El ingreso con Google no está activado';
+  if(/network/.test(c))return 'Sin conexión. Probá de nuevo con internet.';
+  if(/too-many/.test(c))return 'Demasiados intentos. Esperá unos minutos.';
+  return 'No se pudo completar. Probá de nuevo.';}
+function setAmode(m){const e=$('#a_mail');if(e)amail=e.value;amode=m;render();}
+async function authGo(){
+  if(abusy||!auth)return;
+  const mail=($('#a_mail').value||'').trim(),pass=$('#a_pass')?$('#a_pass').value:'';amail=mail;
+  if(!mail)return toast('Ingresá tu email');
+  abusy=true;
+  try{
+    if(amode==='rec'){await auth.sendPasswordResetEmail(mail);toast('Te enviamos un email para cambiar la contraseña');amode='login';render();}
+    else if(amode==='reg'){if(pass.length<6){abusy=false;return toast('La contraseña debe tener al menos 6 caracteres');}
+      pendingNombre=($('#a_nom').value||'').trim().slice(0,30);if(pendingNombre&&!S.cfg.nombre){S.cfg.nombre=pendingNombre;save();}
+      const cr=await auth.createUserWithEmailAndPassword(mail,pass);try{cr.user.sendEmailVerification();}catch(e){}toast('¡Cuenta creada! Tenés '+DEMO_DIAS+' días gratis');}
+    else{if(!pass){abusy=false;return toast('Ingresá tu contraseña');}await auth.signInWithEmailAndPassword(mail,pass);}
+  }catch(e){toast(authMsg(e));}
+  abusy=false;}
+async function googleGo(){
+  if(abusy||!auth)return;abusy=true;
+  try{const p=(window.rtProv||function(p){return p})(new firebase.auth.GoogleAuthProvider());if(!(window.rtHasHint&&window.rtHasHint()))if(!(window.rtHasHint&&window.rtHasHint()))if(!(window.rtHasHint&&window.rtHasHint()))p.setCustomParameters({prompt:'select_account'});
+    try{await auth.signInWithPopup(p);}
+    catch(e){if(/popup-blocked|operation-not-supported|web-storage-unsupported/.test((e&&e.code)||'')){await auth.signInWithRedirect(p);return;}throw e;}
+  }catch(e){toast(authMsg(e));}
+  abusy=false;}
+function salir(){if(!auth)return;if(!confirm('¿Cerrar sesión?'))return;auth.signOut().catch(()=>{});closeSheet();}
+function cambiarPass(){if(!auth||!me)return;auth.sendPasswordResetEmail(me.email).then(()=>toast('Te enviamos un email para cambiar la contraseña')).catch(e=>toast(authMsg(e)));}
+function contactoHtml(){
+  const msg='Hola, quiero activar mi cuenta de manejAr. Mi email: '+(me?me.email:'');
+  if(WHATSAPP!=='REEMPLAZAR')return `<a class="btn" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}">Activar por WhatsApp</a>`;
+  return `<div class="card" style="margin-bottom:12px"><div class="mut">Para activar tu cuenta escribinos a</div><b style="word-break:break-all">${esc(ADMIN_EMAIL)}</b><div class="mut" style="margin-top:4px">Indicá el email con el que te registraste${me?': '+esc(me.email):''}.</div></div>`;}
+
+/* ====== VISTAS: AUTH / BLOQUEO / BANNER ====== */
+function vAuth(){const m=amode;
+  const tit=m==='reg'?'Crear cuenta':m==='rec'?'Recuperar contraseña':'Ingresar';
+  const sub=m==='reg'?`Probá manejAr gratis durante ${DEMO_DIAS} días.`:m==='rec'?'Te enviamos un email para elegir una contraseña nueva.':'Ingresá con tu cuenta para ver tus ganancias reales.';
+  return `<div class="auth"><div class="card"><h3 style="margin:0 0 4px;font-size:22px">${tit}</h3><div class="mut" style="margin-bottom:12px">${sub}</div>
+  ${m==='reg'?'<label for="a_nom">Nombre</label><input id="a_nom" autocomplete="name" maxlength="30">':''}
+  <label for="a_mail">Email</label><input id="a_mail" type="email" autocomplete="email" inputmode="email" value="${esc(amail)}">
+  ${m!=='rec'?`<label for="a_pass">Contraseña</label><input id="a_pass" type="password" autocomplete="${m==='reg'?'new-password':'current-password'}">`:''}
+  <button class="btn" onclick="authGo()">${m==='reg'?'Crear mi cuenta':m==='rec'?'Enviar email':'Ingresar'}</button>
+  ${m!=='rec'?'<div class="mut" style="text-align:center;margin:2px 0 10px">o</div><button class="btn sec gbtn" onclick="googleGo()"><svg width="20" height="20" viewBox="0 0 48 48" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.8 2.4 30.3 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 0 1 9.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 0 0 0 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg> Continuar con Google</button>':''}
+  ${m==='login'?'<button class="link" onclick="setAmode(\'rec\')">Olvidé mi contraseña</button><button class="link" onclick="setAmode(\'reg\')">Crear cuenta nueva</button>':'<button class="link" onclick="setAmode(\'login\')">Ya tengo cuenta</button>'}</div></div>`;}
+function vBlock(){
+  const t={demo:['Terminó tu prueba gratis','Para seguir usando manejAr activá tu cuenta.'],vencida:['Tu suscripción venció','Renová para seguir viendo tus ganancias.'],bloqueado:['Tu cuenta está pausada','Escribinos para resolverlo.'],sin:['No pudimos verificar tu cuenta','Conectate a internet y probá de nuevo.']}[bmotivo]||['Cuenta no disponible',''];
+  return `<div class="auth"><div class="card"><div style="font-size:44px">${bmotivo==='sin'?'📡':'🔒'}</div><h3 style="margin:6px 0 4px;font-size:22px">${t[0]}</h3><div class="mut" style="margin-bottom:14px">${t[1]}</div>
+  ${bmotivo==='sin'?'':contactoHtml()}
+  <button class="btn sec" onclick="verificarPago()">${bmotivo==='sin'?'Reintentar':'Ya me activaron, verificar'}</button>
+  <div class="mut" style="margin:6px 0 10px;text-align:center">Tus datos siguen guardados${me?' en la cuenta '+esc(me.email):''}.</div>
+  <button class="link" onclick="salir()">Cerrar sesión</button></div></div>`;}
+function bannerCuenta(){
+  if(DEMO)return '<div class="banner amb rt-demo"><span>MODO DEMO · datos de ejemplo</span></div>';
+  if(!FB_ON||esAdminCuenta())return '';const a=acceso();if(!a.ok)return '';
+  if(a.tipo==='vencida')return '';
+  if(a.tipo==='demo')return `<div class="banner red rt-prueba"><span>Prueba gratis: te ${a.dias===1?'queda 1 día':'quedan '+a.dias+' días'}</span><button class="btn sm" style="background:#fff;color:#7f1d1d" onclick="openPlan()">Activar</button></div>`;
+  if(a.tipo==='activo'&&a.dias<=5)return `<div class="banner amb rt-prueba"><span>Tu cuenta vence en ${a.dias===1?'1 día':a.dias+' días'}</span><button class="btn sm" style="background:#2b1a00;color:#fff" onclick="openPlan()">Renovar</button></div>`;
+  return '';}
+function barraVencida(){
+  let b=document.getElementById('barvenc');
+  const a=(FB_ON&&me&&!DEMO&&gate==='app'&&!esAdminCuenta())?acceso():null;
+  if(!a||!a.ok||a.tipo!=='vencida'){if(b)b.remove();return;}
+  const txt=a.antes==='demo'?'Terminó tu prueba gratis':'Tu plan venció';
+  if(!b){b=document.createElement('div');b.id='barvenc';b.className='barvenc';document.body.appendChild(b);}
+  b.innerHTML='<span>⚠️ '+txt+'. Activá tu cuenta para seguir sin esta alerta.</span><button onclick="openPlan()">Activar</button>';}
+function openPlan(){sheet(`<h3>Activar mi cuenta</h3><p class="mut">Una vez que abonás, activamos tu cuenta y se suman los días de tu plan.</p>${contactoHtml()}<button class="btn sec" onclick="closeSheet()">Cerrar</button>`);}
+
+/* ====== VISTAS ====== */
+function vInicio(){const [a,b]=rango('hoy'),c=calc(S.r,a,b),jo=jornadaAbierta();
+  return `<div class="card jc">${jo?`<div><b>🟢 En jornada</b><div class="mut">desde ${hhmm(jo.inicio)} · ${jo.kmIni} km · ${horasStr(Date.now()-jo.inicio)}</div></div><button class="btn sm red" onclick="openJornada()">Cerrar</button>`:`<div><b>Jornada sin iniciar</b><div class="mut">Cargá los km con los que arrancás</div></div><button class="btn sm" onclick="openJornada()">Iniciar</button>`}</div>
+  <button class="btn xl" onclick="openViaje()">+ VIAJE</button>
+  <div class="grid2"><button class="btn lg amb" onclick="openGasto('Combustible')">⛽ Combustible</button><button class="btn lg sec" onclick="openGasto('Gasto')">🧾 Otro gasto</button></div>
+  <div class="card tap" onclick="go('res')"><div class="mut">Hoy te queda (después de gastos) · tocá para ver las gráficas</div><div class="big ${c.gan<0?'neg':'pos'}">${fmt(c.gan)}</div>
+  <div class="mut" style="margin-top:6px">${c.viajes} viajes · ingreso ${fmt(c.neto)} · gastos ${fmt(c.gastos)}${c.horas>0.05&&c.viajes?' · '+fmt(c.ph)+'/h':''}</div></div>`;}
+
+function periodChips(cur,fn){return `<div class="chips">`+[['hoy','Hoy'],['sem','7 días'],['mes','Este mes']].map(([k,l])=>`<button class="chip ${cur===k?'on':''}" onclick="${fn}('${k}')">${l}</button>`).join('')+'</div>';}
+function setPer(p){per=p;render();}
+
+const PLUS_DESDE=Date.UTC(2026,10,9);
+function plusAnalisis(){if(esAdminCuenta())return true;const a=S.acct;if(!a)return true;
+  return a.plusAnalisis===true||a.estado==='demo'||!a.creado||a.creado<PLUS_DESDE;}
+function plusEsPrueba(){const a=S.acct;return !!(a&&a.estado==='demo'&&a.plusAnalisis!==true&&!esAdminCuenta());}
+function plusLock(){const msg='Hola, quiero sumar el Análisis avanzado a mi manejAr. Mi email: '+(me?me.email:'');
+  return `<div class="card"><b>⭐ Plus · Análisis avanzado</b><p class="mut" style="margin:6px 0">Mirá cuánto ganás por hora y por km, tu mejor hora del día y cómo venís contra ayer y la semana pasada.</p><a class="btn" target="_blank" rel="noopener" href="https://wa.me/${WHATSAPP}?text=${encodeURIComponent(msg)}">Quiero este plus</a></div>`;}
+function bloqueGraficas(){
+  const s=sod(Date.now()),hoy=calc(S.r,s,s+DAY),rh=ritmo('hora'),rk=ritmo('km'),hh=horasHoy(),jo=jornadaAbierta();
+  const kmNota=(!rk.ok&&jo&&hoy.km===0)?'<div class="mut" style="margin-top:2px">se calcula al cerrar la jornada</div>':'';
+  let c1=`<div class="card"><div class="jc"><h4>Tu jornada de hoy</h4><span class="mut">${hoy.horas>0.05?hoy.horas.toFixed(1)+' h':''}</span></div>
+    <div class="kpis"><div class="kpi"><span class="mut">Por hora</span><b>${rh.ok?fmt(rh.v)+'/h':'—'}</b>${delta(rh,v=>fmt(v)+'/h')}</div>
+    <div class="kpi"><span class="mut">Por km</span><b>${rk.ok?fmt(rk.v)+'/km':'—'}</b>${rk.ok?delta(rk,v=>fmt(v)+'/km'):'<span class="mut">sin km todavía</span>'+kmNota}</div></div>`;
+  c1+=hh.length?`<div style="margin-top:14px" class="mut">Ingreso por hora del día (después de comisiones)</div>${bars(hh,fmtK)}<div class="cap">Cada barra es una hora de reloj. La verde es tu mejor hora de hoy. Los gastos no se cuentan acá.</div>`
+    :`<div class="cap" style="margin-top:12px">Iniciá la jornada y cargá viajes: acá vas a ver cómo viene tu día hora por hora.</div>`;
+  c1+='</div>';
+  const sH=serie('hora',7),sK=serie('km',7),aH=promSerie(sH),aK=promSerie(sK);
+  const c2=`<div class="card tap" onclick="openMetric('hora')"><div class="jc"><h4>Ingreso por hora</h4><span class="mut">7 días ›</span></div>
+    ${sH.some(x=>x.ok)?bars(sH,fmtK,{avg:aH}):'<div class="cap">Se arma con tus jornadas y tus viajes.</div>'}<div class="cap">Lo cobrado menos la comisión de la plataforma, dividido por las horas de jornada. No incluye gastos. Tocá para comparar con ayer.</div></div>`;
+  const c3=`<div class="card tap" onclick="openMetric('km')"><div class="jc"><h4>Ingreso por km</h4><span class="mut">7 días ›</span></div>
+    ${sK.some(x=>x.ok)?bars(sK,v=>fmt(v),{avg:aK}):'<div class="cap">Se arma al cerrar cada jornada con los km del auto.</div>'}<div class="cap">Lo que te paga el trabajo por cada km recorrido, sin contar gastos.</div></div>`;
+  const dG=porDiaSemana('gan'),dH=porDiaSemana('hora'),dK=porDiaSemana('km');
+  const top=a=>a.filter(x=>x.n>0).sort((x,y)=>y.v-x.v)[0];
+  const bG=top(dG),bH=top(dH),bK=top(dK),fr=franjas();
+  const dia=x=>x?DIAS_L[DIAS.indexOf(x.l)]:'—';
+  const c4=`<div class="card"><h4>Tus mejores momentos</h4><div class="best" style="margin-top:12px">
+    <div class="bt"><div class="t">🏆 Mejor día (ingreso)</div><b>${dia(bG)}</b><div class="s">${bG?fmt(bG.v)+' por día':'faltan datos'}</div></div>
+    <div class="bt"><div class="t">⏱️ Mejor día por hora</div><b>${dia(bH)}</b><div class="s">${bH?fmt(bH.v)+'/h':'faltan datos'}</div></div>
+    <div class="bt"><div class="t">📏 Mejor día por km</div><b>${dia(bK)}</b><div class="s">${bK?fmt(bK.v)+'/km':'faltan datos'}</div></div>
+    <div class="bt"><div class="t">🕒 Mejor horario</div><b style="text-transform:none">${fr.length?fr[0].h+' a '+((fr[0].h+1)%24)+' hs':'—'}</b><div class="s">${fr.length?fmt(fr[0].ph)+'/h':'faltan datos'}</div></div></div></div>`;
+  const H=horarios(),con=H.filter(x=>x.ph!==null);let c5;
+  if(con.length>=2){const mn=Math.min(...con.map(x=>x.h)),mx=Math.max(...con.map(x=>x.h)),bestH=fr[0].h,items=[];
+    for(let h=mn;h<=mx;h++){const x=H[h];items.push({l:(mx-mn>11&&(h-mn)%2)?'':String(h),v:x.ph||0,hi:h===bestH});}
+    const peor=fr[fr.length-1];
+    c5=`<div class="card"><h4>¿En qué horario te va mejor?</h4><div class="mut" style="margin-top:2px">Ingreso por hora trabajada, según la hora del día (últimos 60 días, sin gastos)</div>${bars(items,fmtK)}
+    <div class="cap">🥇 ${bestH}–${(bestH+1)%24} hs es tu mejor horario (${fmt(fr[0].ph)}/h)${fr.length>1?` · el más flojo es ${peor.h}–${(peor.h+1)%24} hs (${fmt(peor.ph)}/h)`:''}.</div></div>`;}
+  else c5=`<div class="card"><h4>¿En qué horario te va mejor?</h4><div class="cap" style="margin-top:8px">Con unas jornadas cargadas vas a ver en qué horarios del día rendís mejor.</div></div>`;
+  const hiD=bG?bG.l:null;
+  const c6=bG?`<div class="card"><h4>Ingreso por día de la semana</h4><div class="mut" style="margin-top:2px">Promedio de las últimas 8 semanas, sin gastos</div>${bars(dG.map(x=>({l:x.l,v:x.v,hi:x.l===hiD})),fmtK)}
+    <div class="cap">Los ${dia(bG)} son tu mejor día: ${fmt(bG.v)} en promedio.</div></div>`:'';
+  return c1+c2+c3+c4+c5+c6;}
+
+function vRes(){const [a,b]=rango(per),c=calc(S.r,a,b),s=sod(Date.now()),ay=calc(S.r,s-DAY,s);
+  let cmp='';if(per==='hoy'&&ay.viajes>0&&ay.neto>0&&c.viajes>0){const d=(c.neto-ay.neto)/ay.neto*100;cmp=`<div style="margin-top:6px"><b class="${d>=0?'pos':'neg'}">${d>=0?'▲':'▼'} ${Math.abs(d).toFixed(0)}%</b> <span class="mut">ingreso del trabajo vs ayer (${fmt(ay.neto)})</span></div>`;}
+  return periodChips(per,'setPer')+`
+  <div class="card tap" onclick="openMetric('gan')"><div class="mut">Lo que te queda · después de gastos</div><div class="big ${c.gan<0?'neg':'pos'}">${fmt(c.gan)}</div>
+   <div class="mut" style="margin-top:6px">Ingreso del trabajo ${fmt(c.neto)} <span style="opacity:.8">(cobrado ${fmt(c.bruto)} − comisiones ${fmt(c.com)})</span> − gastos ${fmt(c.gastos)}</div>${cmp}
+   <div class="cap">Las gráficas de rendimiento usan solo el ingreso del trabajo: así un día de nafta no te tapa lo bien que trabajaste. Tocá para verlo día por día ›</div></div>
+  ${plusAnalisis()?(plusEsPrueba()?'<div class="cap" style="margin:0 0 6px">⭐ Plus · Análisis avanzado (incluido en tu prueba)</div>':'')+bloqueGraficas():plusLock()}
+  <div class="card"><b>¿Cuánto te queda en mano?</b>
+   <div class="row"><span>💵 Efectivo en mano <span class="mut">(cobrado − gastos)</span></span><b class="${c.efecMano<0?'neg':''}">${fmt(c.efecMano)}</b></div>
+   <div class="row"><span>📲 Digital a cobrar <span class="mut">(− comisiones)</span></span><b class="${c.digCobrar<0?'neg':''}">${fmt(c.digCobrar)}</b></div>
+   <div class="row"><span><b>Total real</b></span><b class="${c.gan<0?'neg':'pos'}">${fmt(c.gan)}</b></div>
+   ${c.digCobrar<0?'<div class="mut" style="margin-top:6px">Las comisiones superan lo cobrado en digital: la plataforma te lo descuenta del efectivo o del próximo pago.</div>':''}</div>
+  <div class="card"><b>¿A dónde se va la plata?</b><div class="mut" style="margin-top:2px">${per==='hoy'?'Hoy':per==='sem'?'Últimos 7 días':'Este mes'}</div><div style="display:flex;gap:16px;align-items:center;margin-top:10px">${donut(c)}
+   <div class="leg"><div><span class="dot" style="background:var(--amb)"></span>Comisiones ${fmt(c.com)}</div><div><span class="dot" style="background:var(--red)"></span>Gastos ${fmt(c.gastos)}</div><div><span class="dot" style="background:var(--ac)"></span>Te queda ${fmt(c.gan)}</div>
+   <div class="mut">Combustible ${fmt(c.comb)} · Varios ${fmt(c.varios)}</div></div></div></div>`;}
+
+function setHf(f){hf=f;render();}
+function vHist(){const lst=S.r.filter(r=>hf==='todo'||r.t===hf).sort((a,b)=>b.ts-a.ts).slice(0,300);
+  const f=[['todo','Todo'],['v','Viajes'],['g','Gastos'],['j','Jornadas']];
+  return `<div class="chips">${f.map(([k,l])=>`<button class="chip ${hf===k?'on':''}" onclick="setHf('${k}')">${l}</button>`).join('')}</div>
+  <div class="card" style="padding:4px 16px">${lst.length?lst.map(r=>{let ti,su,mo='';
+    if(r.t==='v'){ti=`🚗 ${esc(r.plat)} · ${esc(r.pago)}`;su=fdate(r.ts)+' · comisión '+r.com+'%';mo=`<b class="pos">${fmt(r.monto)}</b>`;}
+    else if(r.t==='g'){ti=(r.sub==='Combustible'?'⛽ ':'🧾 ')+esc(r.cat)+(r.nota?' · '+esc(r.nota):'');su=fdate(r.ts)+(r.litros?' · '+r.litros+' lt':'');mo=`<b class="neg">−${fmt(r.monto)}</b>`;}
+    else{ti='⏱️ Jornada'+(r.fin?'':' (abierta)');su=fdate(r.inicio)+(r.fin?' → '+hhmm(r.fin)+' · '+(r.kmFin-r.kmIni)+' km':' · '+r.kmIni+' km');mo=r.fin?`<span class="mut">${horasStr(r.fin-r.inicio)}</span>`:'<span class="on-dot">●</span>';}
+    return `<div class="row" onclick="openEdit('${r.id}')" style="cursor:pointer"><div><div>${ti}</div><div class="mut">${su}</div></div>${mo}</div>`;}).join(''):'<p class="mut">Todavía no hay registros.</p>'}</div>`;}
+
+function setFper(p){fper=p;render();}
+function vFlota(){
+  if(!FB_ON&&!MUESTRA)return '<div class="card"><b>Plan Flota</b><p class="mut">Esta función necesita la configuración de nube. Pedí la activación.</p></div>';
+  if(S.flota.rol!=='owner')return '<div class="card"><b>Plan Flota</b><p class="mut">Creá tu flota desde Ajustes para ver a tus choferes en tiempo real.</p><button class="btn" onclick="go(\'cfg\')">Ir a Ajustes</button></div>';
+  const [a,b]=rango(fper),ids=Object.keys(FM.choferes||{}),by={};
+  FD.forEach(r=>{(by[r.choferUid]=by[r.choferUid]||[]).push(r);});
+  const rows=ids.map(id=>({id,i:FM.choferes[id],c:calc(by[id]||[],a,b)})).sort((x,y)=>y.c.gan-x.c.gan);
+  const T=rows.reduce((o,x)=>{o.gan+=x.c.gan;o.neto+=x.c.neto;o.bruto+=x.c.bruto;o.gastos+=x.c.gastos;o.viajes+=x.c.viajes;return o;},{gan:0,neto:0,bruto:0,gastos:0,viajes:0});
+  return periodChips(fper,'setFper')+`<div class="card"><div class="mut">Flota · lo que queda después de gastos <span class="tag">en vivo</span></div><div class="big ${T.gan<0?'neg':'pos'}">${fmt(T.gan)}</div>
+  <div class="mut" style="margin-top:6px">${T.viajes} viajes · cobrado ${fmt(T.bruto)} · ingreso del trabajo ${fmt(T.neto)} · gastos ${fmt(T.gastos)}</div></div>`+
+  (rows.length?rows.map((x,idx)=>`<div class="card"><div class="jc"><div><b>${idx===0&&x.c.gan>0?'🏆 ':''}${esc(x.i.nombre||'Chofer')}</b><div class="mut">${esc(x.i.vehiculo||'sin vehículo')}</div></div><div style="text-align:right"><div style="font-size:22px;font-weight:800" class="${x.c.gan<0?'neg':'pos'}">${fmt(x.c.gan)}</div><div class="mut">${x.c.abierta?'<span class="on-dot">●</span> En jornada':'○ Sin jornada'}</div></div></div>
+  <div class="mut" style="margin-top:8px">${x.c.viajes} viajes · ingreso ${fmt(x.c.neto)} · gastos ${fmt(x.c.gastos)}<br>${x.c.ph?fmt(x.c.ph)+'/h':'—/h'} · ${x.c.pk?fmt(x.c.pk)+'/km':'—/km'} · último viaje ${ago(x.c.ultimo)}</div></div>`).join(''):'<div class="card"><p class="mut">Todavía no se unió ningún chofer. Compartí el código desde Ajustes.</p></div>');}
+
+function vCuenta(){
+  if(!FB_ON)return '';const a=acceso(),ac=S.acct||{};
+  const est=esAdminCuenta()?'Administrador':a.ok?(a.tipo==='demo'?'Prueba gratis · '+a.dias+' d restantes':a.tipo==='vencida'?'Vencida · activá tu cuenta':'Activa · vence '+fday(ac.vence)):'Sin acceso';
+  return `<div class="card"><b>Mi cuenta</b><div class="row"><span class="mut">Email</span><span style="word-break:break-all;text-align:right">${esc(me?me.email:'')}</span></div>
+  <div class="row"><span class="mut">Estado</span><b style="font-size:14px">${esc(est)}</b></div>
+  <div class="grid2" style="margin:10px 0 0"><button class="btn sm sec" style="padding:12px" onclick="cambiarPass()">Cambiar contraseña</button><button class="btn sm sec" style="padding:12px" onclick="salir()">Cerrar sesión</button></div></div>`;}
+function vCfg(){const f=S.flota,lim=FM.limiteChoferes||2,n=Object.keys(FM.choferes||{}).length;
+  const msg=`Sumate a mi flota en manejAr con este código: ${f.id}  ${location.href.split('#')[0]}`;
+  let fl='';
+  if(!FB_ON)fl='<p class="mut">Modo local: tus datos se guardan solo en este teléfono. El plan Flota (nube + dueño) se activa configurando Firebase.</p>';
+  else if(!f.id)fl=`<p class="mut">Plan Flota: el dueño ve en tiempo real lo que cargan sus choferes.</p><button class="btn" onclick="crearFlota()">Soy dueño: crear flota</button>
+    <label for="f_code">O unite a una flota con código</label><input id="f_code" maxlength="6" placeholder="CÓDIGO" style="text-transform:uppercase;text-align:center"><button class="btn sec" onclick="unirme()">Unirme como chofer</button>`;
+  else if(f.rol==='owner')fl=`<div class="mut">Código de tu flota</div><div class="big" style="letter-spacing:4px">${esc(f.id)}</div>
+    <div class="grid2" style="margin:10px 0"><a class="btn sm" style="padding:14px" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(msg)}">WhatsApp</a><button class="btn sm sec" style="padding:14px" onclick="copiar('${esc(msg).replace(/'/g,'')}')">Copiar</button></div>
+    <div class="mut">Choferes: ${n} de ${lim} (plan actual)</div>`+Object.keys(FM.choferes||{}).map(id=>`<div class="row"><span>${esc(FM.choferes[id].nombre||'Chofer')} <span class="mut">${esc(FM.choferes[id].vehiculo||'')}</span></span><button class="btn sm sec" onclick="quitarChofer('${esc(id)}')">Quitar</button></div>`).join('');
+  else fl=`<p>Estás en la flota <b>${esc(f.id)}</b>. Tus viajes, gastos y jornadas se envían a tu dueño.</p><button class="btn sec" onclick="salirFlota()">Salir de la flota</button>`;
+  return vCuenta()+`<div class="card"><b>Mis datos</b><label for="c_nom">Nombre</label><input id="c_nom" maxlength="30" value="${esc(S.cfg.nombre)}"><label for="c_veh">Vehículo / patente</label><input id="c_veh" maxlength="30" value="${esc(S.cfg.vehiculo)}"></div>
+  <div class="card"><b>Comisión de cada plataforma (%)</b><div class="mut">Valores de arranque; ajustalos según tu caso real.</div><div class="grid2" style="margin-top:8px">${PLATS.map(p=>`<div><label for="c_${p}">${p}</label><input id="c_${p}" type="number" inputmode="decimal" value="${S.cfg.com[p]}"></div>`).join('')}</div></div>
+  <button class="btn" onclick="saveCfg()">Guardar ajustes</button>
+  <div class="card"><b>Flota</b><div style="margin-top:8px">${fl}</div></div>
+  <div class="card"><b>❓ Instructivo</b><div class="mut" style="margin:6px 0 10px">Guía paso a paso de cómo usar la app, con preguntas frecuentes.</div><a class="btn sm sec" style="display:block;text-align:center;padding:14px;text-decoration:none" href="ayuda/" target="_blank" rel="noopener">📖 Abrir instructivo</a></div>
+  <div class="card"><b>Mis datos</b><div class="grid2" style="margin-top:10px"><button class="btn sm sec" style="padding:14px" onclick="exportCSV()">Exportar CSV</button><button class="btn sm sec" style="padding:14px" onclick="backup()">Backup JSON</button><button class="btn sm sec" style="padding:14px" onclick="pedirRestaurar()">Restaurar backup</button></div><div class="mut" style="margin-top:8px">Se baja solo una vez por día al abrir la app. Último backup: <span id="ultimoBackupFecha">${_bkUltimo()}</span></div></div>
+  <p class="mut" style="text-align:center">manejAr v${VER}</p>`;}
+
+/* ====== PANEL INTERNO (volante + PIN) ====== */
+function openAdminPin(){
+  /* sin PIN: abre directo solo con la cuenta admin */
+  if(window.rtIsAdmin&&window.rtIsAdmin()){adminOk();} return;
+  if(Date.now()<pinLock)return toast('Demasiados intentos. Esperá un momento.');
+  sheet(`<h3>Administración</h3><p class="mut">Ingresá el PIN</p><input id="f_pin" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN" style="text-align:center;font-size:26px"><button class="btn" onclick="adminOk()">Entrar</button>`);
+  setTimeout(()=>{const e=$('#f_pin');if(e)e.focus();},120);}
+function adminOk(){
+  const p=($('#f_pin')&&$('#f_pin').value)||'';
+  if(!(window.rtIsAdmin&&window.rtIsAdmin())){pinFails++;if(pinFails>=5){pinLock=Date.now()+60000;pinFails=0;closeSheet();return toast('Demasiados intentos. Esperá 1 minuto.');}return toast('PIN incorrecto');}
+  pinFails=0;closeSheet();ADMIN_OK=true;
+  if(!FB_ON){sheet(`<h3>Admin</h3><div class="card"><div class="row"><span>Versión</span><b>${VER}</b></div><div class="row"><span>Registros locales</span><b>${S.r.length}</b></div>
+    <div class="row"><span>Firebase</span><b>no configurado</b></div></div><p class="mut">Con Firebase configurado acá vas a administrar las cuentas.</p>
+    <button class="btn red" onclick="borrarTodo()">Borrar todos los datos locales</button><button class="btn sec" onclick="closeSheet()">Cerrar</button>`);return;}
+  if(!esAdminCuenta()){sheet(`<h3>Administración</h3><p>Para administrar cuentas ingresá con tu cuenta de administrador (<b>${esc(ADMIN_EMAIL)}</b>).</p><p class="mut">El PIN abre la puerta, pero el permiso para modificar cuentas lo da esa cuenta.</p><button class="btn sec" onclick="closeSheet()">Cerrar</button>`);ADMIN_OK=false;return;}
+  go('admin');}
+function borrarTodo(){if(!confirm('Esto borra TODO lo guardado en este teléfono. ¿Seguro?'))return;S.r=[];save();closeSheet();render();toast('Datos locales borrados');}
+function listenUsers(){
+  if(!db||!esAdminCuenta()||unsubUL)return;
+  unsubUL=db.collection('usuarios').orderBy('creado','desc').limit(300).onSnapshot(sn=>{UL=sn.docs.map(d=>Object.assign({id:d.id},d.data()));if(tab==='admin'){renderSum();renderUL();}},
+    err=>{console.warn(err);toast('No se pudo leer las cuentas. ¿Verificaste tu email?');});}
+function stUser(u){const now=Date.now();
+  if(u.estado==='bloqueado')return {k:'no',t:'Bloqueado'};
+  if(!u.vence||now>=u.vence)return {k:'no',t:'Vencido'};
+  const d=Math.ceil((u.vence-now)/DAY);return u.estado==='demo'?{k:'demo',t:'Demo · '+d+' d'}:{k:'ok',t:'Activo · '+d+' d'};}
+function setUf(f){uf=f;render();}
+function vAdmin(){
+  const verif=me&&!me.emailVerified?`<div class="card"><b>Verificá tu email</b><p class="mut">Para poder modificar cuentas tu email de administrador tiene que estar verificado.</p><div class="grid2" style="margin:0"><button class="btn sm" style="padding:12px" onclick="reenviarVerif()">Enviar email</button><button class="btn sm sec" style="padding:12px" onclick="yaVerifique()">Ya verifiqué</button></div></div>`:'';
+  return `${verif}<div id="sum"></div>
+  <div class="chips">${[['todo','Todas'],['ok','Activas'],['demo','Demo'],['no','Vencidas / bloq.']].map(([k,l])=>`<button class="chip ${uf===k?'on':''}" onclick="setUf('${k}')">${l}</button>`).join('')}</div>
+  <label for="u_q">Buscar</label><input id="u_q" type="search" placeholder="email o nombre" value="${esc(uq)}" oninput="uq=this.value;renderUL()">
+  <div id="ulist"></div><button class="btn sec" onclick="ADMIN_OK=false;go('inicio')">Salir del panel</button>`;}
+function renderSum(){const el=$('#sum');if(!el)return;const c={ok:0,demo:0,no:0};UL.forEach(u=>c[stUser(u).k]++);
+  el.innerHTML=`<div class="sum"><div><b>${UL.length}</b><span>Total</span></div><div><b class="pos">${c.ok}</b><span>Activas</span></div><div><b style="color:var(--amb)">${c.demo}</b><span>Demo</span></div><div><b class="neg">${c.no}</b><span>Vencidas</span></div></div>`;}
+function renderUL(){const el=$('#ulist');if(!el)return;const q=uq.trim().toLowerCase();
+  const l=UL.filter(u=>(uf==='todo'||stUser(u).k===uf)&&(!q||(u.email||'').toLowerCase().includes(q)||(u.nombre||'').toLowerCase().includes(q)));
+  el.innerHTML=l.length?l.map(u=>{const s=stUser(u);return `<div class="card ucard" onclick="openUser('${esc(u.id)}')"><div class="jc"><div style="min-width:0"><b style="word-break:break-all">${esc(u.email)}</b><div class="mut">${esc(u.nombre||'sin nombre')} · alta ${fday(u.creado)}</div></div><span class="st ${s.k}">${s.t}</span></div><div class="mut" style="margin-top:6px">Vence: ${fday(u.vence)}${u.ultimoPago?' · último pago '+fday(u.ultimoPago):''}</div></div>`;}).join(''):'<div class="card"><p class="mut">No hay cuentas para mostrar.</p></div>';}
+function reenviarVerif(){if(me)me.sendEmailVerification().then(()=>toast('Te enviamos el email de verificación')).catch(()=>toast('No se pudo enviar'));}
+async function yaVerifique(){try{await me.reload();await me.getIdToken(true);me=auth.currentUser;if(unsubUL){unsubUL();unsubUL=null;}render();listenUsers();toast(me.emailVerified?'Email verificado':'Todavía no figura verificado');}catch(e){toast('No se pudo comprobar');}}
+async function openUser(id){
+  const u=UL.find(x=>x.id===id);if(!u)return;SEL.dias='30';SEL.est=u.estado||'demo';
+  const s=stUser(u);
+  sheet(`<h3 style="word-break:break-all">${esc(u.email)}</h3><div class="mut">${esc(u.nombre||'sin nombre')} · alta ${fday(u.creado)} <span class="st ${s.k}" style="margin-left:6px">${s.t}</span></div>
+  <div class="card" style="margin-top:12px"><b>Dar más tiempo</b><div class="mut">Suma días a partir de hoy o del vencimiento, lo que sea mayor.</div>
+   <div class="grid2" style="margin-top:10px"><button class="btn sec" style="padding:14px" onclick="admDias('${esc(u.id)}',7,false)">+7 días</button><button class="btn sec" style="padding:14px" onclick="admDias('${esc(u.id)}',30,false)">+30 días</button></div></div>
+  <div class="card"><b>Cliente que pagó</b><div class="mut">Deja la cuenta activa y suma 30 días.</div>
+   <button class="btn" style="margin-top:10px" onclick="admDias('${esc(u.id)}',30,true)">✅ Activar cliente (30 días)</button></div>
+  <div class="card"><b>⭐ Plus · Análisis avanzado</b><div class="mut">Por hora, por km y comparativas.</div>
+   ${u.plusAnalisis===true?`<button class="btn sec" style="margin-top:10px" onclick="admPlus('${esc(u.id)}',false)">Quitar plus</button>`:`<button class="btn" style="margin-top:10px" onclick="admPlus('${esc(u.id)}',true)">⭐ Activar plus</button>`}</div>
+  <div class="card"><b>Acceso</b>${u.estado==='bloqueado'?`<button class="btn sec" style="margin-top:10px" onclick="admBloq('${esc(u.id)}',false)">Quitar bloqueo</button>`:`<button class="btn red" style="margin-top:10px" onclick="admBloq('${esc(u.id)}',true)">⛔ Bloquear cuenta</button>`}</div>
+  <div class="card"><b>Pagos registrados</b><div id="pagos" class="mut" style="margin-top:6px">Cargando…</div></div>
+  <button class="btn sec" onclick="closeSheet()">Cerrar</button>`);
+  try{const sn=await db.collection('usuarios').doc(id).collection('pagos').orderBy('ts','desc').limit(10).get();const el=$('#pagos');
+    if(el)el.innerHTML=sn.docs.length?sn.docs.map(d=>{const p=d.data();return `<div class="row"><span>${fday(p.ts)} · +${p.dias} d${p.nota?' · '+esc(p.nota):''}</span><b>${fmt(p.monto)}</b></div>`;}).join(''):'Sin pagos registrados.';}
+  catch(e){const el=$('#pagos');if(el)el.textContent='No se pudieron leer los pagos.';}}
+async function admDias(id,dias,activar){
+  const u=UL.find(x=>x.id===id);if(!u)return;
+  const base=Math.max(Date.now(),u.vence||0),vence=base+dias*DAY,patch={vence};
+  if(activar){patch.estado='activo';patch.ultimoPago=Date.now();}else if(!u.estado||u.estado==='bloqueado'){patch.estado=u.estado||'demo';}
+  try{await db.collection('usuarios').doc(id).update(patch);closeSheet();toast((activar?'Cliente activado · ':'+'+dias+' días · ')+'vence '+fday(vence));}
+  catch(e){toast('No se pudo cambiar. ¿Verificaste tu email de administrador?');}}
+async function admPlus(id,on){
+  try{await db.collection('usuarios').doc(id).update({plusAnalisis:on});closeSheet();toast(on?'Plus activado':'Plus quitado');}
+  catch(e){toast('No se pudo cambiar. ¿Verificaste tu email de administrador?');}}
+async function admBloq(id,bloquear){
+  const u=UL.find(x=>x.id===id);if(!u)return;
+  try{await db.collection('usuarios').doc(id).update({estado:bloquear?'bloqueado':(u.ultimoPago?'activo':'demo')});closeSheet();toast(bloquear?'Cuenta bloqueada':'Bloqueo quitado');}
+  catch(e){toast('No se pudo cambiar. ¿Verificaste tu email de administrador?');}}
+async function registrarPago(id){
+  const u=UL.find(x=>x.id===id);if(!u)return;const monto=num($('#p_monto').value);if(!(monto>=0)||isNaN(monto))return toast('Ingresá el monto cobrado');
+  const dias=parseInt(SEL.dias||'30',10),base=Math.max(Date.now(),u.vence||0),vence=base+dias*DAY,nota=($('#p_nota').value||'').slice(0,60);
+  try{const ref=db.collection('usuarios').doc(id),bt=db.batch();
+    bt.update(ref,{estado:'activo',vence,ultimoPago:Date.now()});
+    bt.set(ref.collection('pagos').doc(),{ts:Date.now(),monto,dias,nota});
+    await bt.commit();closeSheet();toast('Pago registrado · vence '+fday(vence));}
+  catch(e){toast('No se pudo registrar. ¿Verificaste tu email de administrador?');}}
+async function guardarUser(id){
+  const f=$('#u_vence').value,patch={estado:SEL.est||'demo',nota:($('#u_nota').value||'').slice(0,120)};
+  if(f)patch.vence=fromLocal(f+'T23:59:00');
+  try{await db.collection('usuarios').doc(id).update(patch);closeSheet();toast('Cambios guardados');}
+  catch(e){toast('No se pudo guardar. ¿Verificaste tu email de administrador?');}}
+
+function render(){
+  const ow=S.flota.rol==='owner';
+  if(FB_ON&&gate!=='app'){
+    $('#nav').innerHTML='';$('#rolBadge').style.display='none';barraVencida();
+    $('#view').innerHTML=gate==='auth'?vAuth():gate==='block'?vBlock():'<p class="mut" style="text-align:center;margin-top:60px">Cargando…</p>';return;}
+  const tabs=[['inicio','🏠','Inicio'],['res','📊','Resultados'],['hist','🕘','Historial']].concat(ow?[['flota','👥','Flota']]:[]).concat(ADMIN_OK&&FB_ON&&esAdminCuenta()?[['admin','🛠️','Cuentas']]:[]).concat([['cfg','⚙️','Ajustes']]);
+  if(tab==='flota'&&!ow)tab='inicio';if(tab==='admin'&&!(ADMIN_OK&&esAdminCuenta()))tab='inicio';
+  $('#nav').innerHTML=tabs.map(([k,i,l])=>`<button class="${tab===k?'on':''}" onclick="go('${k}')"><i>${i}</i>${l}</button>`).join('');
+  $('#rolBadge').textContent=ow?'Dueño':(S.flota.rol==='driver'?'Flota':'');$('#rolBadge').style.display=S.flota.rol?'':'none';
+  $('#view').innerHTML=(tab==='admin'?'':bannerCuenta())+({inicio:vInicio,res:vRes,hist:vHist,flota:vFlota,cfg:vCfg,admin:vAdmin}[tab])();
+  if(tab==='admin'){renderSum();renderUL();}
+  barraVencida();
+}
+function saveCfg(){S.cfg.nombre=$('#c_nom').value.trim();S.cfg.vehiculo=$('#c_veh').value.trim();
+  for(const p of PLATS){const v=num($('#c_'+p).value);S.cfg.com[p]=(v>=0&&v<=100)?v:S.cfg.com[p];}
+  save();if(S.flota.id&&S.flota.rol==='driver')syncAll();toast('Ajustes guardados');render();}
+
+/* ====== EXPORT ====== */
+function download(name,txt,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([txt],{type}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove();},500);}
+function exportCSV(){const q=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  const rows=[['fecha','tipo','detalle','plataforma','pago','monto','comision','neto','km_inicio','km_fin']];
+  [...S.r].sort((a,b)=>a.ts-b.ts).forEach(r=>{const f=new Date(r.ts).toISOString();
+    if(r.t==='v')rows.push([f,'viaje','',r.plat,r.pago,r.monto,r.comMonto||0,r.monto-(r.comMonto||0),'','']);
+    else if(r.t==='g')rows.push([f,r.sub,r.cat+(r.nota?' '+r.nota:''),'','',r.monto,'','','','']);
+    else rows.push([f,'jornada','','','','','','',r.kmIni,r.kmFin==null?'':r.kmFin]);});
+  download('manejar-'+new Date().toISOString().slice(0,10)+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\n'),'text/csv');}
+function copiar(t){(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(()=>toast('Copiado')).catch(()=>toast('No se pudo copiar'));}
+
+/* ====== BACKUP v2.3 ======
+   Automático: una vez por día al abrir la app (baja un JSON y deja copia en este teléfono, últimos 7 días).
+   Manual: "Backup JSON". Restaurar: "Restaurar backup" (junta los viajes/gastos/jornadas del archivo con los del teléfono; si un registro está en los dos, gana el del archivo).
+   El archivo lleva viajes, gastos, jornadas y ajustes; NO lleva el estado de la cuenta (plan, vencimiento, pagos), que lo maneja solo el administrador. */
+function _bkHoy() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function _bkIdb(fecha, json) {
+  return new Promise(function (res) {
+    try {
+      const rq = indexedDB.open('manejar-backup', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('b', { keyPath: 'fecha' }); };
+      rq.onsuccess = function () {
+        const idb = rq.result, tx = idb.transaction('b', 'readwrite'), st = tx.objectStore('b');
+        st.put({ fecha: fecha, json: json });
+        st.getAllKeys().onsuccess = function (e) { const ks = e.target.result.sort(); while (ks.length > 7) st.delete(ks.shift()); };
+        tx.oncomplete = function () { idb.close(); res(true); };
+        tx.onerror = tx.onabort = function () { idb.close(); res(false); };
+      };
+      rq.onerror = function () { res(false); };
+    } catch (e) { res(false); }
+  });
+}
+function _bkJson(){return JSON.stringify({app:'manejAr',version:VER,fecha:new Date().toISOString(),uid:S.uid||(me&&me.uid)||null,r:S.r,cfg:S.cfg});}
+async function generarBackup(silencioso){
+  try{
+    if(!S.r.length){if(!silencioso)toast('Todavía no hay datos para respaldar');return;}
+    const fecha=_bkHoy(),json=_bkJson();
+    download('manejar-backup-'+fecha+'.json',json,'application/json');
+    await _bkIdb(fecha,json);
+    try{localStorage.setItem('manejar-ultimo-backup',fecha);}catch(e){}
+    const el=$('#ultimoBackupFecha');if(el)el.textContent=fecha;
+    if(!silencioso)toast('Backup descargado ✅');
+  }catch(e){console.warn('generarBackup',e);if(!silencioso)toast('Error al generar backup');}
+}
+function backup(){generarBackup(false);}
+function pedirRestaurar(){const i=document.createElement('input');i.type='file';i.accept='.json,application/json';i.style.display='none';i.addEventListener('change',async()=>{try{await restaurarBackup(i);}finally{i.remove();}});document.body.appendChild(i);i.click();}
+async function restaurarBackup(input){
+  const file=input.files&&input.files[0];if(!file)return;
+  try{
+    const bk=JSON.parse(await file.text());
+    if(!bk||!Array.isArray(bk.r)||(bk.app&&bk.app!=='manejAr')){toast('El archivo no es un backup de manejAr');return;}
+    const ok=bk.r.filter(r=>r&&r.id&&typeof r.ts==='number'&&(r.t==='v'||r.t==='g'||r.t==='j'));
+    if(!ok.length){toast('El backup no tiene registros válidos');return;}
+    if(!confirm('Se van a cargar '+ok.length+' registro(s) del archivo (viajes, gastos y jornadas). Los que ya están en tu teléfono con el mismo código se reemplazan por los del archivo; los demás quedan como están. ¿Continuar?'))return;
+    const mapa={};S.r.forEach(r=>{mapa[r.id]=r;});ok.forEach(r=>{mapa[r.id]=r;});
+    S.r=Object.keys(mapa).map(k=>mapa[k]);
+    if(bk.cfg&&typeof bk.cfg==='object'){S.cfg=Object.assign({},S.cfg,bk.cfg);S.cfg.com=Object.assign({Uber:25,Didi:20,Cabify:20,Otro:0},bk.cfg.com||{});}
+    save();applyTema();syncNube();render();
+    toast('✅ Backup restaurado ('+ok.length+' registros)');
+  }catch(e){console.warn('restaurarBackup',e);toast('Error al restaurar: el archivo no se pudo leer');}
+  finally{input.value='';}
+}
+function chequearBackupDiario(){
+  if(DEMO||!S.r.length)return;
+  let ultimo=null;try{ultimo=localStorage.getItem('manejar-ultimo-backup');}catch(e){}
+  const el=$('#ultimoBackupFecha');if(el&&ultimo)el.textContent=ultimo;
+  if(ultimo!==_bkHoy())generarBackup(true);
+}
+function _bkUltimo(){try{return localStorage.getItem('manejar-ultimo-backup')||'—';}catch(e){return '—';}}
+/* ====== FIN BACKUP ====== */
+
+/* ====== NUBE: copia de datos + FLOTA ====== */
+async function syncNube(){
+  if(!db||!me)return;
+  try{const col=db.collection('usuarios').doc(me.uid).collection('registros'),sn=await col.get(),cloud={};
+    sn.forEach(d=>{cloud[d.id]=d.data();});let nuevo=false;
+    for(const id in cloud){if(!S.r.find(x=>x.id===id)){S.r.push(cloud[id]);nuevo=true;}}
+    const sub=S.r.filter(r=>!cloud[r.id]);
+    for(let i=0;i<sub.length;i+=400){const bt=db.batch();sub.slice(i,i+400).forEach(r=>bt.set(col.doc(r.id),r));await bt.commit();}
+    if(nuevo){save();render();}}catch(e){console.warn('syncNube',e);}}
+function genCode(){const c='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let s='';for(let i=0;i<6;i++)s+=c[Math.floor(Math.random()*c.length)];return s;}
+async function crearFlota(){if(!db||!me)return toast('Sin conexión con la nube');
+  const id=genCode();
+  try{await db.collection('flotas').doc(id).set({owner:me.uid,nombre:S.cfg.nombre||'Mi flota',limiteChoferes:2,choferes:{},creada:Date.now()});
+    S.flota={id,rol:'owner'};save();listenFlota();render();toast('Flota creada');}
+  catch(e){toast('No se pudo crear la flota');}}
+async function unirme(){if(!db||!me)return toast('Sin conexión con la nube');
+  const code=($('#f_code').value||'').trim().toUpperCase();if(code.length!==6)return toast('El código tiene 6 caracteres');
+  try{const ref=db.collection('flotas').doc(code),sn=await ref.get();if(!sn.exists)return toast('Código inexistente');
+    const d=sn.data(),ch=d.choferes||{};
+    if(!ch[me.uid]&&Object.keys(ch).length>=(d.limiteChoferes||2))return toast('La flota llegó a su límite de choferes');
+    await ref.update({['choferes.'+me.uid]:{nombre:S.cfg.nombre||'Chofer',vehiculo:S.cfg.vehiculo||''}});
+    S.flota={id:code,rol:'driver'};save();await syncAll();render();toast('Te uniste a la flota');}
+  catch(e){toast('No se pudo unir a la flota');}}
+function salirFlota(){if(!confirm('¿Salir de la flota? Tus datos siguen en tu teléfono.'))return;
+  const id=S.flota.id;if(db&&me&&id)db.collection('flotas').doc(id).update({['choferes.'+me.uid]:firebase.firestore.FieldValue.delete()}).catch(()=>{});
+  S.flota={id:null,rol:null};save();render();}
+async function quitarChofer(uidC){if(!confirm('¿Quitar a este chofer de la flota?'))return;
+  try{await db.collection('flotas').doc(S.flota.id).update({['choferes.'+uidC]:firebase.firestore.FieldValue.delete()});}catch(e){toast('No se pudo quitar');}}
+function listenFlota(){if(!db||!S.flota.id)return;if(unsubA)unsubA();if(unsubB)unsubB();
+  if(S.flota.rol!=='owner')return;
+  const ref=db.collection('flotas').doc(S.flota.id);
+  unsubA=ref.onSnapshot(sn=>{if(sn.exists){FM=sn.data();if(tab==='flota'||tab==='cfg')render();}},()=>{});
+  const ini=rango('mes')[0];
+  unsubB=ref.collection('registros').where('ts','>=',ini).onSnapshot(sn=>{FD=sn.docs.map(d=>d.data());if(tab==='flota')render();},()=>{});}
+function pushRec(r){
+  if(!db||!me||gate!=='app')return;
+  db.collection('usuarios').doc(me.uid).collection('registros').doc(r.id).set(r).catch(()=>{});
+  if(S.flota.rol==='driver'&&S.flota.id)db.collection('flotas').doc(S.flota.id).collection('registros').doc(me.uid+'_'+r.id)
+    .set(Object.assign({},r,{choferUid:me.uid,choferNombre:S.cfg.nombre||'Chofer',vehiculo:S.cfg.vehiculo||''})).catch(()=>{});}
+function dropRec(id){
+  if(!db||!me||gate!=='app')return;
+  db.collection('usuarios').doc(me.uid).collection('registros').doc(id).delete().catch(()=>{});
+  if(S.flota.rol==='driver'&&S.flota.id)db.collection('flotas').doc(S.flota.id).collection('registros').doc(me.uid+'_'+id).delete().catch(()=>{});}
+async function syncAll(){if(!db||!me||S.flota.rol!=='driver')return;
+  const ini=rango('mes')[0];const rs=S.r.filter(r=>r.ts>=ini);
+  for(let i=0;i<rs.length;i+=400){const bt=db.batch();rs.slice(i,i+400).forEach(r=>bt.set(db.collection('flotas').doc(S.flota.id).collection('registros').doc(me.uid+'_'+r.id),Object.assign({},r,{choferUid:me.uid,choferNombre:S.cfg.nombre||'Chofer',vehiculo:S.cfg.vehiculo||''})));
+    try{await bt.commit();}catch(e){}}}
+
+/* ====== PWA ====== */
+(function pwa(){
+  const ic='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#0b1220"/><text x="256" y="330" font-size="260" font-family="Arial" font-weight="800" fill="#22c55e" text-anchor="middle">M</text></svg>');
+  const m={name:'manejAr',short_name:'manejAr',start_url:location.href.split('#')[0],display:'standalone',background_color:'#0b1220',theme_color:'#0b1220',icons:[{src:ic,sizes:'any',type:'image/svg+xml',purpose:'any'}]};
+  try{const l=document.createElement('link');l.rel='manifest';l.href=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/json'}));document.head.appendChild(l);}catch(e){}
+  if('serviceWorker' in navigator&&location.protocol.startsWith('http'))Promise.reject().catch(()=>{});
+})();
+
+/* ====== ARRANQUE ====== */
+applyTema();render();
+if(!MUESTRA)setTimeout(chequearBackupDiario,5000);   // v2.3: backup automático diario
+setTimeout(()=>{const s=$('#splash');s.style.opacity='0';setTimeout(()=>s.remove(),500);},1300);
+setInterval(()=>{
+  if(FB_ON&&gate==='app'&&!acceso().ok){evaluarAcceso();return;}
+  if(tab==='flota'||tab==='inicio')render();},60000);
+fbInit();
+</script>
+<script>/* RavenTechs · claro u oscuro según el teléfono, salvo que el chofer toque el botón de tema (solo aspecto) */
+(function(){try{
+  var mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');if(!mq||typeof applyTema!=='function')return;
+  var mano=false;try{mano=localStorage.getItem('rt_tema_mano')==='1';}catch(e){}
+  var orig=applyTema,origT=window.toggleTema;
+  function tel(){return mq.matches?'dark':'light';}
+  function pintar(){var t=tel();document.documentElement.setAttribute('data-theme',t);var b=document.getElementById('temaBtn');if(b)b.textContent=t==='dark'?'🌙':'☀️';var m=document.querySelector('meta[name=theme-color]');if(m)m.content=t==='dark'?'#12161D':'#EEF1F5';}
+  window.applyTema=function(){orig.apply(this,arguments);if(!mano)pintar();else{var m=document.querySelector('meta[name=theme-color]');if(m)m.content=S.cfg.tema==='dark'?'#12161D':'#EEF1F5';}};
+  if(origT)window.toggleTema=function(){if(!mano){S.cfg.tema=tel();mano=true;try{localStorage.setItem('rt_tema_mano','1');}catch(e){}}origT.apply(this,arguments);};
+  var f=function(){if(!mano)pintar();};if(mq.addEventListener)mq.addEventListener('change',f);else if(mq.addListener)mq.addListener(f);
+  window.applyTema();
+}catch(e){}})();</script>
+
+</body>
+</html>
