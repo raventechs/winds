@@ -250,11 +250,11 @@ h4{margin:0;font-size:16px}
 <style id="raventechs-base">
 @font-face{font-family:'RT Cifras';src:url('fuentes/rt-cifras.woff2') format('woff2');unicode-range:U+0030-0039,U+0024,U+002C,U+002E;font-display:swap}
 :root{--bg:#12161D;--card:#1B212B;--card2:#252C38;--tx:#EDF0F5;--mut:#9AA3B2;--bd:#333C4A;--bar:#3A4658;
-  --ac:#93B4D4;--on-ac:#0E1C2A;--ok:#4CC38A;--amb:#F2B84B;--red:#F07A6A;
+  --ac:#93B4D4;--on-ac:#0E1C2A;--ok:#4CC38A;--amb:#F2B84B;--amb-bg:#F2B84B;--red:#F07A6A;
   --rt-font:'RT Cifras','Atkinson Hyperlegible',system-ui,sans-serif;--rt-display:'Archivo',system-ui,sans-serif;
   --rt-edge:color-mix(in srgb,var(--ac) 72%,#000);--rt-drop:color-mix(in srgb,var(--ac) 55%,#000)}
 [data-theme=light]{--bg:#EEF1F5;--card:#FFFFFF;--card2:#E3E8EF;--tx:#141A23;--mut:#566173;--bd:#C9D1DD;--bar:#B9C4D3;
-  --ac:#2F5A80;--on-ac:#FFFFFF;--ok:#1E8550;--amb:#9A6414;--red:#B4362A}
+  --ac:#2F5A80;--on-ac:#FFFFFF;--ok:#1E8550;--amb:#9A6414;--amb-bg:#EBB04A;--red:#B4362A}
 html,body,button,input,select{font-family:var(--rt-font)!important}
 .logo,.big,.btn,.sh h3,h4,.kpi b,.sum b,input.money,#splash .w{font-family:var(--rt-display)!important;font-stretch:112%}
 .logo{letter-spacing:0!important}
@@ -266,7 +266,8 @@ header{border-bottom:1px solid var(--bd)}
 .btn{background:var(--ac)!important;color:var(--on-ac)!important;border:1.5px solid var(--rt-edge)!important;box-shadow:0 3px 0 var(--rt-drop)!important;border-radius:14px!important;transition:transform .08s,box-shadow .08s}
 .btn:active{transform:translateY(2px);box-shadow:0 1px 0 var(--rt-drop)!important}
 .btn.xl{box-shadow:0 4px 0 var(--rt-drop)!important}
-.btn.amb{background:var(--amb)!important;color:#241600!important;border-color:color-mix(in srgb,var(--amb) 72%,#000)!important;box-shadow:0 3px 0 color-mix(in srgb,var(--amb) 55%,#000)!important}
+.btn.amb{background:var(--amb-bg)!important;color:#241600!important;border-color:color-mix(in srgb,var(--amb-bg) 72%,#000)!important;box-shadow:0 3px 0 color-mix(in srgb,var(--amb-bg) 55%,#000)!important}
+.banner.amb{background:var(--amb-bg)!important;color:#241600!important}
 .btn.red{background:var(--red)!important;color:#fff!important;border-color:color-mix(in srgb,var(--red) 72%,#000)!important;box-shadow:0 3px 0 color-mix(in srgb,var(--red) 55%,#000)!important}
 [data-theme=dark] .btn.red{color:#2A0A06!important}
 .btn.sec{background:var(--card2)!important;color:var(--tx)!important;border-color:var(--bd)!important;box-shadow:0 3px 0 var(--bd)!important}
