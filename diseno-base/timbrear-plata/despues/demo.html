@@ -211,7 +211,10 @@ html[data-rt-tema="light"]{--dorado:#5B6672;--dorado2:#77828E;--gold:#5B6672}
   border:7px solid transparent!important;background:var(--acero) padding-box,var(--cromo) border-box!important;
   box-shadow:0 10px 24px rgba(0,0,0,.35),inset 0 2px 3px rgba(0,0,0,.18)!important}
 .dept-piso-label{color:#39414B!important;text-shadow:0 1px 0 rgba(255,255,255,.5)}
-.dept-grid,.dept-grid-ph{grid-template-columns:repeat(auto-fill,minmax(128px,1fr))!important;gap:10px 14px!important;padding:0!important;margin-bottom:14px!important}
+.dept-grid,.dept-grid-ph{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px 14px!important;padding:0!important;margin-bottom:14px!important}
+/* Botonera en dos columnas: la placa ocupa el ancho del celular para que entren 2 deptos por fila */
+.dept-grid-wrap{align-self:stretch!important;box-sizing:border-box!important;max-width:460px!important;margin-left:auto!important;margin-right:auto!important}
+@media (max-width:492px){.dept-grid-wrap{margin-left:16px!important;margin-right:16px!important}}
 .dept-btn,.dept-btn-ph{flex-direction:row!important;justify-content:space-between!important;align-items:center!important;gap:10px!important;
   padding:6px 2px!important;min-height:66px!important;background:transparent!important;border:0!important;border-radius:12px!important;box-shadow:none!important;overflow:visible!important}
 .dept-btn::before,.dept-btn-ph::before{display:none!important}
