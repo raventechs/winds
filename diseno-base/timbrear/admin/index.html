@@ -664,6 +664,10 @@ html[data-rt-tema="light"] .chat-input-bar *{--blanco:#141A23}
 html[data-rt-tema="light"] .notif-overlay,html[data-rt-tema="light"] .modal-overlay{background:rgba(20,26,35,.45)!important}
 /* Admin */
 .sidebar{background:var(--rt-tinta)!important;border-color:#2A313D!important}
+/* Celular: la consola no se corre a lo ancho; las tablas se deslizan dentro de su tarjeta */
+.main{min-width:0}
+.table-wrap{overflow-x:auto!important;-webkit-overflow-scrolling:touch}
+@media (max-width:900px){.table-wrap table{min-width:640px}.content{overflow-x:hidden}}
 .sidebar *{--blanco:#EDF0F5;--plata:#9AA3B2;--borde:#2A313D;--panel:#1B212B;--dorado:#F0609E}
 .nav-item.active{background:color-mix(in srgb,#F0609E 16%,transparent)!important;color:#F0609E!important;border-color:#F0609E!important}
 .topbar{background:var(--grafito)!important}
