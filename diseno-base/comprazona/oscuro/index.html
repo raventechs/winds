@@ -126,7 +126,7 @@
 (function(){try{var q=new URLSearchParams(location.search),m=q.get('muestra')==='1';if(q.get('vend')==='1')sessionStorage.setItem('rt_vend','1');var v=m||sessionStorage.getItem('rt_vend')==='1',c='';if(v)c+='#demoBanner{display:none!important}';if(!c)return;var s=document.createElement('style');s.textContent=c;document.head.appendChild(s);}catch(e){}})();</script>
 <!-- DISEÑO BASE RAVENTECHS en rosa viejo (27/12/2026) · solo aspecto -->
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,700;112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="raventechs-base.css?v=1">
+<link rel="stylesheet" href="raventechs-base.css?v=2">
 <script>/* Colores de fábrica (naranja #F27B13 y fondo #FAF8F5): se reemplazan por el diseño base. Si un comercio eligió otro color, se respeta. Solo aspecto, no toca datos. */
 (function(){var r=document.documentElement,D={'--c-primario':'#f27b13','--c-fondo':'#faf8f5'};function limpiar(){for(var k in D){var v=(r.style.getPropertyValue(k)||'').trim().toLowerCase();if(v===D[k])r.style.removeProperty(k);}}limpiar();if(window.MutationObserver)new MutationObserver(limpiar).observe(r,{attributes:true,attributeFilter:['style']});})();</script>
 <script>(function(){var mq=window.matchMedia&&matchMedia('(prefers-color-scheme: dark)');function p(){var m=document.querySelector('meta[name="theme-color"]');if(!m){m=document.createElement('meta');m.name='theme-color';document.head.appendChild(m);}m.content=mq&&mq.matches?'#12161D':'#EEF1F5';}p();document.addEventListener('DOMContentLoaded',p);if(mq){if(mq.addEventListener)mq.addEventListener('change',p);else if(mq.addListener)mq.addListener(p);}})();</script>

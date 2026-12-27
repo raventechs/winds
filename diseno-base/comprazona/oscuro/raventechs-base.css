@@ -27,8 +27,10 @@
   .modal-fondo{background:rgba(0,0,0,.6)}
   .stepper{background:#252C38}
   input,textarea,select{color:var(--c-texto)}
+  a[href="ayuda/"]{color:#8FD694!important}
 }
 body{font-family:var(--rt-texto)}
+button{color:var(--c-texto)}
 h1,h2,h3,.brand h1,.seccion-titulo,.emp-nombre,.ped-emp,.modal h3,.pantalla-acceso h2{font-family:var(--rt-titulo);font-stretch:112%;letter-spacing:-.01em}
 .seccion-titulo{text-transform:none;letter-spacing:0;font-size:15px}
 .kpi .num{font-family:var(--rt-titulo)!important;font-stretch:112%;font-variant-numeric:tabular-nums}
