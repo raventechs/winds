@@ -91,6 +91,17 @@
 <head>
 <base href="../">
 <meta name="robots" content="noindex">
+<script>/* Solo vista previa: viento de ejemplo, no llama a Open-Meteo */
+(function(){var f0=window.fetch;window.fetch=function(u,o){u=String(u);if(u.indexOf('open-meteo')<0)return f0.apply(this,arguments);
+var q=new URL(u).searchParams,la=q.get('latitude').split(','),lo=q.get('longitude').split(',');
+function h(a,b,k){var x=Math.sin(a*12.9898+b*78.233+k*3.1)*43758.5453;return x-Math.floor(x)}
+var now=new Date(),d0=new Date(now.getFullYear(),now.getMonth(),now.getDate());
+function iso(d){var p=function(n){return String(n).padStart(2,'0')};return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate())+'T'+p(d.getHours())+':00'}
+var arr=la.map(function(a,i){a=+a;var b=+lo[i];var base=12+h(a,b,1)*48,t=[],g=[],v=[],dd=[];
+for(var k=0;k<72;k++){var dt=new Date(d0.getTime()+k*3600e3);t.push(iso(dt));var gg=Math.round(base*(.7+.5*h(a,b,k+5)));g.push(gg);v.push(Math.round(gg*.6));dd.push(Math.round(h(a,b,k+9)*360))}
+var gc=Math.round(base);return{current:{time:iso(now),wind_gusts_10m:gc,wind_speed_10m:Math.round(gc*.6),wind_direction_10m:Math.round(h(a,b,2)*360)},hourly:{time:t,wind_gusts_10m:g,wind_speed_10m:v,wind_direction_10m:dd}}});
+var body=JSON.stringify(arr.length===1?arr[0]:arr);return Promise.resolve(new Response(body,{status:200,headers:{'Content-Type':'application/json'}}))}})();
+</script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="theme-color" content="#12161D">
@@ -838,7 +849,7 @@ h2{font-size:17px;margin:6px 2px 8px}
 </style>
 <script>
 /* Tema antes de pintar */
-(function(){try{var t=(JSON.parse(localStorage.getItem('winds.v1')||'{}')).tema||'auto';
+(function(){try{var t=(JSON.parse((new URLSearchParams(location.search).get('tema')?JSON.stringify({tema:new URLSearchParams(location.search).get('tema')}):localStorage.getItem('winds.v1'))||'{}')).tema||'auto';
 if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='dark'}})();
 </script>
 <!-- RavenTechs · Diseño base v1 (2026-12-27): solo aspecto. Letras, colores y botones. No cambia el pronóstico ni los ajustes guardados. -->
