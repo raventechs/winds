@@ -1,0 +1,2216 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta name="robots" content="noindex"><script>(function(){var t=new URLSearchParams(location.search).get('tema');if(!t)return;var D=t==='dark';var o=window.matchMedia;window.matchMedia=function(q){if(/prefers-color-scheme/.test(q))return {matches:/dark/.test(q)?D:!D,addEventListener:function(){},addListener:function(){}};return o.call(window,q);};})();</script>
+<!--
+  lavAR v2.6
+  v2.6 (27/12/2026): DISEÑO BASE RAVENTECHS en turquesa: Archivo + Atkinson, botones tecla, tarjetas planas, sello, claro/oscuro según el teléfono. Solo aspecto: no toca datos, reglas ni Firebase.
+  v2.5 (8/11/2026): TARJETA «TUS PRIMEROS PASOS» en Caja, solo para el dueño y durante la prueba gratis: 4 pasos (primer lavado, Historial, Ver resumen del día, nombre del negocio) que se tildan solos; se puede ocultar. Se guarda en el celular, no toca datos ni reglas.
+  Fecha: 2026-10-26
+  v2.4: BACKUP ARREGLADO: el automático nunca corría para el dueño y el archivo salía sin sucursales ni fidelización (buscaba por un campo que no existe).
+        Ahora baja el archivo solo una vez por día + copia local (últimas 7), incluye gastos y empleados, restaura fechas a su tipo y no pisa PIN ni plan.
+  v2.3: MODO PRÁCTICA (Config → 🎓): carga un lavadero de mentira con 4 sucursales, empleados, 14 días de ventas
+        (lavado simple $25.000), fidelización y gastos, todo marcado _demo; un botón lo quita sin tocar datos reales.
+  v2.2 (2026-07-02):
+  Cambios: Animación auto con agua en header, features plus via flags Firestore
+           (limiteSucursales, fidelizacion, gastos, personal), cierre de caja + WhatsApp,
+           login Google + email/contraseña, empleado anónimo por link (?s=CODIGO).
+  PENDIENTE: ninguno.
+-->
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>lavAR — Sistema de Lavadero</title>
+<meta name="theme-color" content="#12161D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="lavAR">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="/icon-512-apple-180.png">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<script src="firebase-simulado.js"></script>
+
+
+<style>
+:root {
+  --bg:#0f1117; --bg2:#181c25; --bg3:#1e2330; --card:#232839;
+  --accent:#3b9eff; --accent2:#1a6fd4; --success:#22c55e;
+  --warning:#f59e0b; --danger:#ef4444; --text:#e8eaf0; --text2:#9ba3b8;
+  --border:#2d3348; --radius:18px; --radius-sm:12px;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{font-family:'Inter',system-ui,sans-serif;color:var(--text);min-height:100vh;
+  background-color:var(--bg);
+  background-image:
+    radial-gradient(circle at 15% 10%, rgba(59,158,255,.14) 0%, transparent 50%),
+    radial-gradient(circle at 88% 20%, rgba(59,158,255,.08) 0%, transparent 40%),
+    radial-gradient(circle at 80% 85%, rgba(59,158,255,.12) 0%, transparent 50%),
+    radial-gradient(circle at 10% 90%, rgba(59,158,255,.07) 0%, transparent 40%);
+  background-attachment: fixed;
+}
+
+/* LOADING */
+#loadingScreen{position:fixed;inset:0;background:var(--bg);display:flex;flex-direction:column;
+  align-items:center;justify-content:center;z-index:9999;transition:opacity .4s;}
+#loadingScreen.hidden{opacity:0;pointer-events:none;}
+
+/* AUTO ANIMADO */
+.car-scene{position:relative;width:160px;height:100px;margin-bottom:16px;}
+.car-svg{position:absolute;bottom:0;left:50%;transform:translateX(-50%);}
+.rain-drop{position:absolute;width:2px;border-radius:2px;background:linear-gradient(to bottom,transparent,#60b8ff);
+  animation:rainFall 0.7s linear infinite;}
+@keyframes rainFall{from{transform:translateY(-30px);opacity:1;}to{transform:translateY(80px);opacity:0;}}
+.splash{position:absolute;bottom:18px;width:6px;height:3px;border-radius:50%;
+  background:#60b8ff;animation:splashAnim 0.7s ease infinite;}
+@keyframes splashAnim{0%{transform:scale(0);opacity:1;}100%{transform:scale(3);opacity:0;}}
+.steam{position:absolute;border-radius:50%;background:rgba(96,184,255,0.15);
+  animation:steamAnim 2s ease-in-out infinite;}
+@keyframes steamAnim{0%,100%{transform:scale(1);opacity:.3;}50%{transform:scale(1.3);opacity:.6;}}
+
+.loading-title{font-size:28px;font-weight:800;color:var(--accent);letter-spacing:2px;}
+.loading-sub{font-size:13px;color:var(--text2);margin-top:6px;}
+
+/* LOGIN */
+#loginScreen{display:none;align-items:center;justify-content:center;min-height:100vh;padding:24px;}
+#loginScreen.active{display:flex;}
+.login-card{background:var(--card);border-radius:var(--radius);padding:36px 28px;
+  width:100%;max-width:380px;border:1px solid var(--border);}
+.login-logo{text-align:center;margin-bottom:20px;}
+.login-card h1{font-size:22px;font-weight:800;color:var(--accent);margin-bottom:4px;}
+.login-card p{color:var(--text2);font-size:13px;margin-bottom:24px;}
+.form-group{margin-bottom:14px;}
+.form-group label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;}
+.form-group input{width:100%;padding:11px 13px;border-radius:var(--radius-sm);
+  background:var(--bg2);border:1px solid var(--border);color:var(--text);font-size:14px;outline:none;transition:border-color .2s;}
+.form-group input:focus{border-color:var(--accent);}
+.divider{display:flex;align-items:center;gap:10px;margin:14px 0;}
+.divider span{font-size:11px;color:var(--text2);}
+.divider::before,.divider::after{content:'';flex:1;height:1px;background:var(--border);}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:11px 18px;border-radius:var(--radius-sm);border:none;cursor:pointer;
+  font-size:14px;font-weight:600;transition:all .2s;}
+.btn-primary{background:var(--accent);color:#fff;width:100%;}
+.btn-primary:hover{background:var(--accent2);}
+.btn-google{background:#fff;color:#333;width:100%;border:1px solid #ddd;}
+.btn-google:hover{background:#f5f5f5;}
+.btn-success{background:var(--success);color:#fff;}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-warning{background:var(--warning);color:#000;}
+.btn-ghost{background:var(--bg3);color:var(--text);border:1px solid var(--border);}
+.btn-ghost:hover{background:var(--card);}
+.btn-wa{background:#25d366;color:#fff;}
+.btn-wa:hover{background:#1ab554;}
+.btn-sm{padding:7px 13px;font-size:13px;}
+.btn-full{width:100%;}
+.btn:disabled{opacity:.5;cursor:not-allowed;}
+
+/* APP SHELL */
+#appShell{display:none;}
+#appShell.active{display:flex;flex-direction:column;min-height:100vh;}
+
+header{background:var(--bg2);border-bottom:1px solid var(--border);
+  padding:0 16px;height:60px;display:flex;align-items:center;
+  justify-content:space-between;position:sticky;top:0;z-index:100;}
+.header-left{display:flex;align-items:center;gap:10px;}
+
+/* Auto pequeño en header */
+.header-car{position:relative;width:52px;height:36px;cursor:pointer;flex-shrink:0;}
+.header-rain{position:absolute;top:0;width:1.5px;border-radius:1px;
+  background:linear-gradient(to bottom,transparent,#60b8ff);
+  animation:rainFall 0.6s linear infinite;}
+.header-logo{font-size:20px;font-weight:800;color:var(--accent);letter-spacing:1px;}
+.header-suc{font-size:11px;color:var(--text2);background:var(--bg3);
+  padding:3px 9px;border-radius:20px;border:1px solid var(--border);}
+.header-role{font-size:11px;color:var(--success);font-weight:700;}
+
+nav{background:var(--bg2);border-bottom:1px solid var(--border);
+  display:flex;overflow-x:auto;padding:0 12px;scrollbar-width:none;}
+nav::-webkit-scrollbar{display:none;}
+.nav-tab{padding:11px 16px;font-size:13px;font-weight:500;color:var(--text2);
+  cursor:pointer;white-space:nowrap;border-bottom:2px solid transparent;transition:all .2s;}
+.nav-tab:hover{color:var(--text);}
+.nav-tab.active{color:var(--accent);border-bottom-color:var(--accent);}
+
+main{flex:1;padding:16px;max-width:900px;margin:0 auto;width:100%;}
+
+/* CARDS */
+.card{background:var(--card);border-radius:var(--radius);border:1px solid var(--border);
+  padding:18px;margin-bottom:14px;}
+.card-title{font-size:14px;font-weight:700;color:var(--text);margin-bottom:14px;
+  display:flex;align-items:center;gap:8px;}
+.stat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px;}
+.stat-box{background:var(--bg3);border-radius:var(--radius-sm);padding:12px;text-align:center;}
+.stat-num{font-size:24px;font-weight:800;color:var(--accent);}
+.stat-lbl{font-size:11px;color:var(--text2);margin-top:2px;}
+
+/* FORMS */
+input,select{background:var(--bg2);border:1px solid var(--border);color:var(--text);
+  border-radius:var(--radius-sm);padding:10px 12px;font-size:14px;outline:none;
+  transition:border-color .2s;width:100%;}
+input:focus,select:focus{border-color:var(--accent);}
+label{display:block;font-size:12px;color:var(--text2);margin-bottom:5px;}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:10px;}
+.form-row.triple{grid-template-columns:1fr 1fr 1fr;}
+@media(max-width:500px){.form-row,.form-row.triple{grid-template-columns:1fr;}}
+
+/* TABLE */
+.table-wrap{overflow-x:auto;}
+table{width:100%;border-collapse:collapse;font-size:13px;}
+th{background:var(--bg3);color:var(--text2);padding:9px 11px;text-align:left;font-weight:600;}
+td{padding:9px 11px;border-bottom:1px solid var(--border);}
+tr:last-child td{border-bottom:none;}
+tr:hover td{background:var(--bg3);}
+
+/* BADGE */
+.badge{display:inline-block;padding:2px 8px;border-radius:20px;font-size:11px;font-weight:700;}
+.badge-green{background:#16502d;color:var(--success);}
+.badge-blue{background:#0e2d56;color:var(--accent);}
+.badge-gold{background:#5c3d00;color:var(--warning);}
+
+/* MODAL */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,.75);
+  z-index:500;align-items:center;justify-content:center;padding:16px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--card);border-radius:var(--radius);border:1px solid var(--border);
+  padding:24px;width:100%;max-width:420px;max-height:90vh;overflow-y:auto;}
+.modal h3{font-size:16px;font-weight:700;margin-bottom:16px;}
+.modal-actions{display:flex;gap:10px;margin-top:18px;justify-content:flex-end;}
+
+/* PIN */
+#pinModal .pin-display{font-size:30px;letter-spacing:8px;text-align:center;color:var(--accent);margin:10px 0 16px;}
+.pin-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;}
+.pin-btn{padding:15px;background:var(--bg3);border:1px solid var(--border);
+  border-radius:var(--radius-sm);font-size:18px;font-weight:700;color:var(--text);
+  cursor:pointer;text-align:center;transition:background .15s;}
+.pin-btn:hover{background:var(--bg2);}
+
+/* TOAST */
+#toastContainer{position:fixed;bottom:20px;right:20px;z-index:9999;
+  display:flex;flex-direction:column;gap:8px;pointer-events:none;}
+.toast{background:var(--card);color:var(--text);border-left:4px solid var(--accent);
+  padding:11px 16px;border-radius:var(--radius-sm);font-size:13px;font-weight:500;
+  max-width:280px;animation:toastIn .3s ease;box-shadow:0 4px 16px rgba(0,0,0,.4);}
+.toast.success{border-left-color:var(--success);}
+.toast.danger{border-left-color:var(--danger);}
+@keyframes toastIn{from{transform:translateX(40px);opacity:0;}to{transform:none;opacity:1;}}
+
+/* EMPTY */
+.empty{text-align:center;padding:36px 16px;color:var(--text2);}
+.empty-icon{font-size:36px;margin-bottom:8px;}
+
+/* PLUS BADGE */
+.plus-tag{background:#3b2000;color:var(--warning);font-size:10px;font-weight:700;
+  padding:2px 7px;border-radius:20px;margin-left:6px;}
+
+.section-hidden{display:none!important;}
+
+/* ── PULIDO VISUAL RAVENTECHS ──────────────────────── */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Sora:wght@700;800&display=swap');
+
+body, input, button, select, textarea {
+  font-family: 'Inter', sans-serif !important;
+}
+.logo-text, .app-title, h1 {
+  font-family: 'Sora', sans-serif !important;
+}
+.producto-card, .product-card, [class*="prod-card"], [class*="item-card"] {
+  border-radius: 16px !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,.13), 0 1px 4px rgba(0,0,0,.06) !important;
+  transition: transform .15s ease, box-shadow .15s ease !important;
+  cursor: pointer;
+}
+.producto-card:active, .product-card:active,
+[class*="prod-card"]:active, [class*="item-card"]:active {
+  transform: scale(0.95) !important;
+  box-shadow: 0 1px 6px rgba(0,0,0,.06) !important;
+}
+.btn-tomate, .btn-primary, [class*="btn-rojo"], [class*="btn-cobrar"] {
+  border-radius: 14px !important;
+  background: linear-gradient(135deg, #c0392b, #e74c3c) !important;
+  box-shadow: 0 5px 18px rgba(192,57,43,.45), 0 2px 6px rgba(192,57,43,.2) !important;
+  transition: transform .12s ease, box-shadow .12s ease !important;
+  font-weight: 700 !important;
+  letter-spacing: .01em !important;
+}
+.btn-tomate:active, .btn-primary:active {
+  transform: scale(0.97) !important;
+  box-shadow: 0 1px 6px rgba(192,57,43,.25) !important;
+}
+.btn-secondary, .btn-naranja {
+  border-radius: 14px !important;
+  transition: transform .12s ease, box-shadow .12s ease !important;
+  font-weight: 600 !important;
+  box-shadow: 0 4px 14px rgba(230,126,34,.35), 0 1px 4px rgba(230,126,34,.15) !important;
+}
+.btn-secondary:active, .btn-naranja:active {
+  transform: scale(0.97) !important;
+  box-shadow: 0 2px 6px rgba(230,126,34,.2) !important;
+}
+#cobrarBtn, [id*="cobrar"], [id*="Cobrar"] {
+  min-height: 54px !important;
+  font-size: 1rem !important;
+  border-radius: 16px !important;
+}
+#totalDisplay, [id*="total"], .total-amount {
+  font-size: 1.6rem !important;
+  font-weight: 800 !important;
+  font-family: 'Sora', sans-serif !important;
+}
+.tab-btn, [class*="tab-btn"] {
+  transition: color .2s ease !important;
+  font-weight: 500 !important;
+}
+header, .app-header, [class*="header"] {
+  box-shadow: 0 1px 8px rgba(0,0,0,.06) !important;
+}
+input, select, textarea {
+  border-radius: 10px !important;
+}
+.toast, [class*="toast"], [id*="toast"] {
+  border-radius: 12px !important;
+  font-weight: 600 !important;
+  box-shadow: 0 4px 20px rgba(0,0,0,.15) !important;
+}
+.btn-metodo, [id*="metodo"], [id*="efectivo"], [id*="debito"],
+button[class*="metodo"], button[class*="pago"] {
+  border-radius: 14px !important;
+  font-weight: 600 !important;
+  transition: transform .12s ease, box-shadow .12s ease !important;
+  box-shadow: 0 3px 10px rgba(0,0,0,.1) !important;
+}
+button[class*="metodo"]:active, button[class*="pago"]:active {
+  transform: scale(0.97) !important;
+}
+[class*="venta-actual"], [class*="total-section"], [id*="ventaActual"] {
+  border-radius: 16px !important;
+  box-shadow: 0 2px 16px rgba(0,0,0,.07) !important;
+}
+/* ──────────────────────────────────────────────────── */
+
+  /* Tus primeros pasos (solo durante la prueba gratis) */
+  .rt-chk{background:var(--bg2);border:2px solid #2563eb;border-radius:16px;padding:12px 14px;margin:0 0 12px;box-shadow:0 4px 16px rgba(37,99,235,.30)}
+  .rt-chk .tt{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:0.95rem;margin-bottom:6px;color:var(--text)}
+  .rt-chk .tt button{background:none;border:none;color:var(--text2);font-size:12px;text-decoration:underline;cursor:pointer;padding:4px}
+  .rt-chk .barra{height:6px;border-radius:99px;background:rgba(128,128,128,.25);margin:2px 0 8px;overflow:hidden}
+  .rt-chk .barra i{display:block;height:100%;background:#27ae60;border-radius:99px;transition:width .3s}
+  .rt-chk .paso{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--border);padding:10px 2px;font-size:0.9rem;color:var(--text);cursor:pointer;font-family:inherit}
+  .rt-chk .paso .ck{flex-shrink:0;width:24px;height:24px;border-radius:50%;border:2px solid #9aa4b2;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff}
+  .rt-chk .paso.ok{opacity:.65;text-decoration:line-through;cursor:default}
+  .rt-chk .paso.ok .ck{background:#27ae60;border-color:#27ae60}
+</style>
+<script>
+// RavenTechs PWA Banner v1.1 — en el HEAD para capturar beforeinstallprompt temprano
+var __rtPWA = (function() {
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    deferred = e;
+    if (!localStorage.getItem('pwa_installed') && !localStorage.getItem('pwa_rechazado')) {
+      setTimeout(function() {
+        var b = document.getElementById('bannerPWA');
+        if (b) b.style.display = 'flex';
+      }, 2000);
+    }
+  });
+  window.addEventListener('appinstalled', function() {
+    localStorage.setItem('pwa_installed', '1');
+    var b = document.getElementById('bannerPWA');
+    if (b) b.style.display = 'none';
+  });
+  return {
+    instalar: function() {
+      if (!deferred) return;
+      document.getElementById('bannerPWA').style.display = 'none';
+      deferred.prompt();
+      deferred.userChoice.then(function(c) {
+        if (c.outcome === 'accepted') localStorage.setItem('pwa_installed', '1');
+        deferred = null;
+      });
+    },
+    rechazar: function() {
+      document.getElementById('bannerPWA').style.display = 'none';
+      localStorage.setItem('pwa_rechazado', '1');
+    }
+  };
+})();
+</script>
+<script id="rt-pwa-v2">
+/* RavenTechs · Cartel "Instalar la app" v2 — Android/Chrome (botón Instalar) + iPhone/Safari (instrucciones). Se oculta si la app ya está instalada. */
+(function(){
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
+  if(standalone)return;
+  var DIAS=7*864e5, deferred=null, ua=navigator.userAgent||'';
+  var esIOS=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+  function descartado(){var t=parseInt(ls('rt_pwa_no')||'0',10);return t&&(Date.now()-t)<DIAS;}
+  function nombre(){var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');return (m&&m.content)||document.title||'la app';}
+  function color(){var m=document.querySelector('meta[name="theme-color"]');var c=m&&m.content;return (c&&/^#[0-9a-f]{6}$/i.test(c)&&parseInt(c.slice(1,3),16)+parseInt(c.slice(3,5),16)+parseInt(c.slice(5,7),16)<600)?c:'#0f1e3d';}
+  function offBottom(){var off=0;try{var els=document.body?document.body.querySelectorAll('*'):[];for(var k=0;k<els.length&&k<4000;k++){var e=els[k];if(e.id==='rt-pwa-banner')continue;var cs=getComputedStyle(e);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden')continue;var r=e.getBoundingClientRect();if(r.height>30&&r.height<160&&r.width>=innerWidth*0.8&&Math.abs(innerHeight-r.bottom)<2)off=Math.max(off,r.height);}}catch(x){}return off;}
+  function quitar(){var b=document.getElementById('rt-pwa-banner');if(b)b.remove();}
+  function mostrar(modo){
+    if(document.getElementById('rt-pwa-banner')||descartado())return;
+    var old=document.getElementById('bannerPWA');if(old)old.style.setProperty('display','none','important');
+    var b=document.createElement('div');b.id='rt-pwa-banner';b.setAttribute('role','dialog');
+    b.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000;background:'+color()+';color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.4);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+    b.style.bottom='calc('+(offBottom()+12)+'px + env(safe-area-inset-bottom,0px))';
+    var t=document.createElement('span');t.style.flex='1';
+    if(modo==='ios'){t.innerHTML='📲 Para instalar <b></b>: tocá <b>Compartir</b> <span style="font-size:17px">⬆️</span> y elegí <b>«Agregar a inicio»</b>.';t.getElementsByTagName('b')[0].textContent=nombre();}
+    else{t.innerHTML='📲 <b>Instalá '+nombre().replace(/[<>&]/g,'')+'</b> en tu teléfono para abrirla como una app.';}
+    b.appendChild(t);
+    if(modo!=='ios'){var i=document.createElement('button');i.type='button';i.textContent='Instalar';i.style.cssText='background:#f0b84a;color:#10203d;border:0;border-radius:10px;padding:9px 14px;font-weight:800;font-size:14px;cursor:pointer';
+      i.onclick=function(){if(!deferred)return;quitar();deferred.prompt();deferred.userChoice.then(function(){deferred=null;}).catch(function(){});};b.appendChild(i);}
+    var x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Cerrar');x.textContent='✕';x.style.cssText='background:none;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:4px 6px';
+    x.onclick=function(){ls('rt_pwa_no',String(Date.now()));quitar();};b.appendChild(x);
+    (document.body||document.documentElement).appendChild(b);
+  }
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;setTimeout(function(){if(deferred)mostrar('android');},2000);});
+  window.addEventListener('appinstalled',function(){deferred=null;quitar();ls('rt_pwa_no',String(Date.now()+365*864e5-DIAS));});
+  if(esIOS){window.addEventListener('load',function(){setTimeout(function(){mostrar('ios');},3500);});}
+  window.__rtPWA2={mostrar:mostrar};
+})();
+</script>
+<script id="rt-login-v1">
+/* RavenTechs · Login v1 — (A) «Continuar con Google» arriba y email como segunda opción; (B) recuerda la cuenta Google para no volver a elegirla (login_hint). No toca datos. */
+(function(){
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  /* B — recordar la cuenta Google: se lee del usuario que Firebase ya guardó en el teléfono */
+  function capturar(){
+    try{
+      if(!indexedDB||!indexedDB.databases)return;
+      indexedDB.databases().then(function(l){
+        if(!l.some(function(d){return d.name==='firebaseLocalStorageDb';}))return;
+        var r=indexedDB.open('firebaseLocalStorageDb');
+        r.onsuccess=function(){var db=r.result;try{
+          if(!db.objectStoreNames.contains('firebaseLocalStorage')){db.close();return;}
+          var q=db.transaction('firebaseLocalStorage','readonly').objectStore('firebaseLocalStorage').getAll();
+          q.onsuccess=function(){var adm=false;(q.result||[]).forEach(function(it){var u=it&&it.value;
+            if(u&&u.email&&!u.isAnonymous&&(u.providerData||[]).some(function(p){return p.providerId==='google.com';}))ls('rt_google_email',u.email);
+            if(u&&u.email&&String(u.email).toLowerCase()==='rgaraventa@gmail.com'&&u.emailVerified===true)adm=true;});
+            try{if(adm)localStorage.setItem('rt_admin','1');else localStorage.removeItem('rt_admin');}catch(e){}
+            db.close();};
+        }catch(e){try{db.close();}catch(x){}}};
+      }).catch(function(){});
+    }catch(e){}
+  }
+  capturar();setInterval(capturar,8000);document.addEventListener('visibilitychange',capturar);
+  window.addEventListener('focus',capturar);
+  /* Puerta del panel interno: solo la cuenta admin (la seguridad real la dan las reglas de Firestore) */
+  window.rtIsAdmin=function(){capturar();return ls('rt_admin')==='1';};
+  window.rtHasHint=function(){return !!ls('rt_google_email');};
+  window.rtProv=function(p){var e=ls('rt_google_email');try{if(e&&p&&p.setCustomParameters)p.setCustomParameters({login_hint:e});}catch(x){}return p;};
+  /* A — Google primero */
+  var OR=/^(o|ó|or|—|-|–|o ingresá con|o ingresa con)$/i;
+  function visible(e){return !!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));}
+  function ordenar(){
+    var bs=[].slice.call(document.querySelectorAll('button'));
+    bs.forEach(function(g){
+      if(g.getAttribute('data-rt-login'))return;
+      var tx=(g.textContent||'').trim();
+      var esG=/google/i.test(g.id||'')||/google/i.test(typeof g.className==='string'?g.className:'')||(/google/i.test(tx)&&tx.length<60);
+      if(!esG)return;
+      var a=g.parentElement,F=null;
+      while(a&&a!==document.body){
+        var inp=a.querySelector('input[type=email],input[type=password],input[type=text],input:not([type])');
+        if(inp&&!g.contains(inp)){
+          var c=a.firstElementChild;F=null;
+          while(c){if(c.contains(inp)){F=c;break;}c=c.nextElementSibling;}
+          var G=g;while(G&&G.parentElement!==a)G=G.parentElement;
+          if(F&&G&&F!==G&&(F.compareDocumentPosition(G)&Node.DOCUMENT_POSITION_FOLLOWING)){
+            g.setAttribute('data-rt-login','1');
+            var prev=G.previousElementSibling;
+            if(prev&&prev!==F&&OR.test((prev.textContent||'').trim())&&!prev.querySelector('input,button'))prev.style.display='none';
+            G.style.marginBottom='10px';G.style.width='100%';
+            a.insertBefore(G,F);
+            var d=document.createElement('div');d.className='rt-or';
+            d.style.cssText='display:flex;align-items:center;gap:8px;margin:6px 0 12px;font-size:12px;opacity:.7;text-align:center';
+            d.innerHTML='<span style="flex:1;height:1px;background:currentColor;opacity:.35"></span>o con tu email<span style="flex:1;height:1px;background:currentColor;opacity:.35"></span>';
+            a.insertBefore(d,F);
+            return;
+          }
+          if(F)return;
+        }
+        a=a.parentElement;
+      }
+    });
+  }
+  function iniciar(){ordenar();try{var mo=new MutationObserver(function(){ordenar();});mo.observe(document.documentElement,{childList:true,subtree:true});setTimeout(function(){mo.disconnect();},20000);}catch(e){}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();
+</script>
+<script>/* Carteles al mostrar la app: «Prueba gratis» se oculta SOLO en la pantalla dividida (?muestra=1); «Modo demo» se oculta también al entrar desde vendedores (?vend=1, queda para la pestaña) */
+(function(){try{var q=new URLSearchParams(location.search),m=q.get('muestra')==='1';if(q.get('vend')==='1')sessionStorage.setItem('rt_vend','1');var v=m||sessionStorage.getItem('rt_vend')==='1',c='';if(m)c+='#rtDemoCartel{display:none!important}';if(!c)return;var s=document.createElement('style');s.textContent=c;document.head.appendChild(s);}catch(e){}})();</script>
+<!-- ══ DISEÑO BASE RAVENTECHS (27/12/2026) · solo aspecto ══ -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,700;112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script>
+/* Tema: claro u oscuro según el teléfono. No guarda nada. */
+(function(){
+  var mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+  function aplicar(){var t=mq&&!mq.matches?'light':'dark';document.documentElement.setAttribute('data-rt-tema',t);var c=t==='dark'?'#12161D':'#EEF1F5',m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute('content',c);}
+  aplicar();document.addEventListener('DOMContentLoaded',aplicar);
+  if(mq){if(mq.addEventListener)mq.addEventListener('change',aplicar);else if(mq.addListener)mq.addListener(aplicar);}
+})();
+</script>
+<style id="raventechs-base">
+@font-face{font-family:"RT Cifras";src:url("fuentes/rt-cifras.woff2") format("woff2");font-display:swap;unicode-range:U+0030-0039,U+002C,U+002E,U+0024,U+0025}
+:root{
+  --accent:#2CCDB8;--accent2:#1FA897;--on-acc:#03231F;
+  --bg:#12161D;--bg2:#1B212B;--bg3:#252C38;--card:#1B212B;--border:#333C4A;--text:#EDF0F5;--text2:#9AA3B2;
+  --rt-titulo:"Archivo","Atkinson Hyperlegible",system-ui,sans-serif;--rt-cifras:"RT Cifras","Archivo",system-ui,sans-serif;
+}
+html[data-rt-tema="light"]{
+  --accent:#0B7A6D;--accent2:#085E54;--on-acc:#FFFFFF;
+  --bg:#EEF1F5;--bg2:#FFFFFF;--bg3:#E3E8EF;--card:#FFFFFF;--border:#C9D1DD;--text:#141A23;--text2:#566173;
+  --success:#1E8550;--warning:#A8650A;--danger:#C0392B;
+}
+body{background-image:none!important;background-color:var(--bg)!important}
+body,input,button,select,textarea{font-family:"Atkinson Hyperlegible",system-ui,sans-serif!important}
+h1,h3,.card-title,.header-logo,.loading-title,.logo-text,.app-title{font-family:var(--rt-titulo)!important;font-stretch:112%;letter-spacing:-.01em!important}
+.stat-num,#totalDisplay,[id*="total"],.total-amount,#pinModal .pin-display{font-family:var(--rt-cifras)!important;font-stretch:112%;font-variant-numeric:tabular-nums}
+#loadingScreen{background:#12161D!important}
+#loadingScreen .loading-title{color:#2CCDB8!important}
+/* Entrada */
+#loginScreen{background:var(--bg)}
+.login-card{border-radius:16px!important;box-shadow:0 10px 32px rgba(20,26,35,.10)}
+.login-card h1{color:var(--text)!important}
+.login-card::after{content:"Hecho por RavenTechs";display:block;margin:18px auto 0;padding-left:22px;width:max-content;font:600 13px/18px var(--rt-titulo);font-stretch:112%;color:var(--text2);background:no-repeat left center/18px 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23768194' d='M6 30 L18 14 Q24 7 32 10 L44 14 L33 18 Q36 26 30 33 L22 41 L20 33 L10 36 Z'/%3E%3C/svg%3E")}
+/* Teclas */
+.btn{transition:transform .08s,box-shadow .08s!important}
+.btn-primary,.btn-tomate{background:var(--accent)!important;color:var(--on-acc)!important;border:1.5px solid color-mix(in srgb,var(--accent) 72%,#000)!important;box-shadow:0 3px 0 color-mix(in srgb,var(--accent) 55%,#000)!important;border-radius:12px!important;font-weight:700!important}
+.btn-primary:hover{background:var(--accent)!important}
+.btn-ghost{background:var(--card)!important;color:var(--text)!important;border:1px solid var(--border)!important;box-shadow:0 3px 0 var(--border)!important}
+.btn-google{background:#fff!important;color:#141A23!important;border:1px solid #C9D1DD!important;box-shadow:0 3px 0 #C9D1DD!important}
+.btn-success{box-shadow:0 3px 0 color-mix(in srgb,var(--success) 55%,#000)!important}
+.btn-danger{box-shadow:0 3px 0 color-mix(in srgb,var(--danger) 55%,#000)!important}
+.btn-warning{box-shadow:0 3px 0 color-mix(in srgb,var(--warning) 55%,#000)!important}
+.btn-wa{background:#25A35A!important;box-shadow:0 3px 0 #145C32!important}
+.pin-btn{box-shadow:0 3px 0 var(--border)}
+.btn:active,.pin-btn:active{transform:translateY(2px)!important;box-shadow:0 1px 0 var(--border)!important}
+/* Encabezado y pestañas */
+header{background:#141A23!important;border-bottom:1px solid #2A313D!important;box-shadow:none!important}
+html:not([data-rt-tema="light"]) header{background:#0C0F14!important}
+header .header-logo{color:#2CCDB8!important}
+header .header-suc{background:#252C38!important;color:#C6CDD8!important;border-color:#333C4A!important}
+header .header-role{color:#41C483!important}
+nav{background:var(--bg2)!important}
+.nav-tab.active{color:var(--accent)!important;border-bottom-color:var(--accent)!important}
+/* Tarjetas planas */
+.card,.modal,.login-card{box-shadow:none;border:1px solid var(--border)!important}
+.stat-box{border:1px solid var(--border)}
+.stat-num{color:var(--text)!important}
+html[data-rt-tema="light"] .badge-green{background:rgba(30,133,80,.12)!important}
+html[data-rt-tema="light"] .badge-blue{background:rgba(11,122,109,.12)!important}
+html[data-rt-tema="light"] .badge-gold,html[data-rt-tema="light"] .plus-tag{background:rgba(168,101,10,.12)!important}
+html[data-rt-tema="light"] .modal-overlay{background:rgba(20,26,35,.45)}
+html[data-rt-tema="light"] .toast{box-shadow:0 6px 20px rgba(20,26,35,.15)!important}
+:focus-visible{outline:2.5px solid var(--accent);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+<div id="offlineBanner" style="display:none;background:#7c3200;color:#ffd9b3;font-size:0.8rem;font-weight:600;text-align:center;padding:6px 12px;">📴 Sin conexión — las ventas se guardan localmente y se sincronizan al reconectar</div>
+
+<!-- LOADING -->
+<div id="loadingScreen">
+  <div class="car-scene" id="loadingCar"></div>
+  <div class="loading-title">lavAR</div>
+  <div class="loading-sub">Iniciando sistema...</div>
+</div>
+
+<!-- LOGIN -->
+<div id="loginScreen">
+  <div class="login-card">
+    <div class="login-logo">
+      <div id="loginCar" style="width:90px;height:60px;margin:0 auto 8px;position:relative;"></div>
+      <h1>lavAR 🚗</h1>
+      <p>Sistema de gestión para lavaderos</p>
+    </div>
+    <div class="form-group">
+      <label>Email</label>
+      <input type="email" id="loginEmail" placeholder="tu@email.com"/>
+    </div>
+    <div class="form-group">
+      <label>Contraseña</label>
+      <input type="password" id="loginPass" placeholder="••••••••"
+        onkeydown="if(event.key==='Enter')doLogin()"/>
+    </div>
+    <button class="btn btn-primary" onclick="doLogin()">Ingresar</button>
+    <div class="divider"><span>o</span></div>
+    <button class="btn btn-google" onclick="doLoginGoogle()">
+      <svg width="16" height="16" viewBox="0 0 48 48">
+        <path fill="#FFC107" d="M43.6 20.1H42V20H24v8h11.3C33.7 32.7 29.2 36 24 36c-6.6 0-12-5.4-12-12s5.4-12 12-12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34.5 6.5 29.5 4 24 4 12.9 4 4 12.9 4 24s8.9 20 20 20 20-8.9 20-20c0-1.3-.1-2.6-.4-3.9z"/>
+        <path fill="#FF3D00" d="M6.3 14.7l6.6 4.8C14.7 15.1 19 12 24 12c3.1 0 5.8 1.1 7.9 3l5.7-5.7C34.5 6.5 29.5 4 24 4 16.3 4 9.7 8.3 6.3 14.7z"/>
+        <path fill="#4CAF50" d="M24 44c5.2 0 9.9-2 13.4-5.2l-6.2-5.2C29.2 35.3 26.7 36 24 36c-5.2 0-9.6-3.3-11.3-8H6.4C9.7 35.7 16.3 44 24 44z"/>
+        <path fill="#1976D2" d="M43.6 20.1H42V20H24v8h11.3c-.8 2.3-2.3 4.3-4.2 5.7l6.2 5.2C37 39.2 44 34 44 24c0-1.3-.1-2.6-.4-3.9z"/>
+      </svg>
+      Ingresar con Google
+    </button>
+    <p style="text-align:center;margin-top:16px;font-size:12px;color:var(--text2);">
+      <span style="cursor:pointer;color:var(--accent)" onclick="showRegister()">Crear cuenta nueva</span>
+    </p>
+  </div>
+</div>
+
+<!-- APP SHELL -->
+<div id="appShell">
+  <header>
+    <div class="header-left">
+      <div class="header-car" id="headerCarWrap" onclick="adminTap()" title="Panel admin"></div>
+      <div>
+        <div class="header-logo">lavAR</div>
+        <div class="header-suc" id="headerSucursal">—</div>
+      </div>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <span class="header-role" id="headerRole"></span>
+      <button class="btn btn-ghost btn-sm" onclick="doLogout()">Salir</button>
+    </div>
+  </header>
+
+  <nav id="mainNav">
+    <div class="nav-tab active" data-tab="caja" onclick="switchTab('caja')">💳 Caja</div>
+    <div class="nav-tab" data-tab="historial" onclick="switchTab('historial')">📋 Historial</div>
+    <div class="nav-tab owner-only section-hidden" data-tab="sucursales" onclick="switchTab('sucursales')">🏪 Sucursales</div>
+    <div class="nav-tab owner-only section-hidden" data-tab="dueno" id="lvTabDueno" style="display:none" onclick="switchTab('dueno')">🔒 Dueño</div>
+    <div class="nav-tab plus-tab section-hidden" data-tab="fidelizacion" onclick="switchTab('fidelizacion')">⭐ Fidelización</div>
+    <div class="nav-tab plus-tab section-hidden" data-tab="gastos" onclick="switchTab('gastos')">💸 Gastos</div>
+    <div class="nav-tab plus-tab section-hidden" data-tab="personal" onclick="switchTab('personal')">👷 Personal</div>
+    <div class="nav-tab owner-only section-hidden" data-tab="config" onclick="switchTab('config')">⚙️ Config</div>
+  </nav>
+
+  <main>
+
+    <!-- CAJA -->
+    <div id="tab-caja">
+      <div id="rtChecklist"></div>
+      <div class="card">
+        <div class="card-title">🚗 Nueva venta</div>
+        <div class="form-row">
+          <div><label>Servicio</label>
+            <select id="vServicio">
+              <option>Lavado simple</option>
+              <option>Lavado completo</option>
+              <option>Encerado</option>
+              <option>Lavado interior</option>
+              <option>Detailing</option>
+            </select>
+          </div>
+          <div><label>Precio ($)</label>
+            <input type="number" id="vPrecio" placeholder="0" min="0"/>
+          </div>
+        </div>
+        <div class="form-row">
+          <div><label>Patente / Vehículo</label>
+            <input type="text" id="vPatente" placeholder="AB123CD"
+              style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"/>
+          </div>
+          <div><label>Método de pago</label>
+            <select id="vMetodo">
+              <option>Efectivo</option>
+              <option>Transferencia</option>
+              <option>Débito</option>
+              <option>Crédito</option>
+              <option>QR</option>
+            </select>
+          </div>
+        </div>
+        <div style="margin-bottom:12px">
+          <label>Observaciones (opcional)</label>
+          <input type="text" id="vObs" placeholder="Ej: rayón, cliente habitual..."/>
+        </div>
+        <div id="offlineBadgeBox" style="display:none;background:#2a1800;border:1px solid #e67e22;border-radius:8px;padding:8px 12px;font-size:0.8rem;margin-bottom:8px;">⏳ Ventas pendientes de sincronizar: <strong id="offlineBadgeCount">0</strong></div>
+          <button class="btn btn-primary btn-full" onclick="registrarVenta()">✅ Registrar venta</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">📊 Resumen del día</div>
+        <div class="stat-grid">
+          <div class="stat-box"><div class="stat-num" id="statVentas">0</div><div class="stat-lbl">Ventas</div></div>
+          <div class="stat-box"><div class="stat-num" id="statTotal">$0</div><div class="stat-lbl">Total</div></div>
+          <div class="stat-box"><div class="stat-num" id="statEfectivo">$0</div><div class="stat-lbl">Efectivo</div></div>
+          <div class="stat-box"><div class="stat-num" id="statDigital">$0</div><div class="stat-lbl">Digital</div></div>
+        </div>
+        <div style="margin-top:14px;display:flex;gap:10px;flex-wrap:wrap;">
+          <button class="btn btn-success btn-sm" onclick="cerrarCaja()">📤 Ver resumen</button>
+          <button class="btn btn-wa btn-sm" onclick="enviarResumenWA()">📲 Cerrar caja por WhatsApp</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">🕐 Ventas de hoy</div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Hora</th><th>Servicio</th><th>Patente</th><th>Método</th><th>$</th><th></th></tr></thead>
+            <tbody id="ventasHoyBody">
+              <tr><td colspan="6"><div class="empty"><div class="empty-icon">🚿</div>Sin ventas aún</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <!-- HISTORIAL -->
+    <div id="tab-historial" class="section-hidden">
+      <div class="card">
+        <div class="card-title">📋 Historial de ventas</div>
+        <div class="form-row" style="margin-bottom:12px;">
+          <div><label>Desde</label><input type="date" id="filtroDesde"/></div>
+          <div><label>Hasta</label><input type="date" id="filtroHasta"/></div>
+        </div>
+        <div style="display:flex;gap:10px;margin-bottom:14px;flex-wrap:wrap;">
+          <button class="btn btn-ghost btn-sm" onclick="filtrarHistorial()">🔍 Filtrar</button>
+          <button class="btn btn-ghost btn-sm" onclick="exportarCSV()">⬇️ Exportar CSV</button>
+        </div>
+        <div class="table-wrap">
+          <table>
+            <thead><tr><th>Fecha</th><th>Servicio</th><th>Patente</th><th>Método</th><th>$</th></tr></thead>
+            <tbody id="historialBody">
+              <tr><td colspan="5"><div class="empty"><div class="empty-icon">📄</div>Seleccioná un rango</div></td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div id="historialTotales" style="margin-top:10px;font-size:13px;color:var(--text2);"></div>
+      </div>
+    </div>
+
+    <!-- SUCURSALES -->
+    <div id="tab-sucursales" class="section-hidden">
+      <div class="card">
+        <div class="card-title">🏪 Mis sucursales</div>
+        <button class="btn btn-primary btn-sm" style="margin-bottom:14px;" onclick="openModalSucursal()">+ Nueva sucursal</button>
+        <div id="sucursalesList"><div class="empty"><div class="empty-icon">🏪</div>Sin sucursales aún</div></div>
+      </div>
+    </div>
+
+    <div id="tab-dueno" class="section-hidden"><div class="card" id="lvDuenoBody"></div></div>
+
+    <!-- FIDELIZACIÓN (plus) -->
+    <div id="tab-fidelizacion" class="section-hidden">
+      <div class="card">
+        <div class="card-title">⭐ Fidelización por patente <span class="plus-tag">PLUS</span></div>
+        <div style="display:flex;gap:10px;align-items:flex-end;margin-bottom:14px;">
+          <div style="flex:1;"><label>Buscar patente</label>
+            <input type="text" id="buscarPatente" placeholder="AB123CD"
+              style="text-transform:uppercase" oninput="this.value=this.value.toUpperCase()"/>
+          </div>
+          <button class="btn btn-ghost btn-sm" onclick="buscarFidelizacion()">Buscar</button>
+        </div>
+        <div id="fidelizacionResult"></div>
+      </div>
+    </div>
+
+    <!-- GASTOS (plus) -->
+    <div id="tab-gastos" class="section-hidden">
+      <div class="card">
+        <div class="card-title">💸 Gastos <span class="plus-tag">PLUS</span></div>
+        <div class="form-row">
+          <div><label>Concepto</label><input type="text" id="gConcepto" placeholder="Ej: Detergente, nafta..."/></div>
+          <div><label>Monto ($)</label><input type="number" id="gMonto" placeholder="0" min="0"/></div>
+        </div>
+        <div class="form-row">
+          <div><label>Método</label>
+            <select id="gMetodo">
+              <option>Efectivo</option><option>Transferencia</option><option>Débito</option><option>Crédito</option>
+            </select>
+          </div>
+          <div><label>Proveedor (opcional)</label><input type="text" id="gProveedor" placeholder="Ej: Limpieza SA"/></div>
+        </div>
+        <button class="btn btn-primary btn-sm btn-full" onclick="registrarGasto()">✅ Registrar gasto</button>
+        <div style="margin-top:16px;">
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th>Fecha</th><th>Concepto</th><th>Proveedor</th><th>Método</th><th>$</th><th></th></tr></thead>
+              <tbody id="gastosBody"><tr><td colspan="6"><div class="empty"><div class="empty-icon">💸</div>Sin gastos hoy</div></td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PERSONAL (plus) -->
+    <div id="tab-personal" class="section-hidden">
+      <div class="card">
+        <div class="card-title">👷 Personal <span class="plus-tag">PLUS</span></div>
+        <button class="btn btn-primary btn-sm" style="margin-bottom:14px;" onclick="openModalEmpleado()">+ Agregar empleado</button>
+        <div id="personalList"><div class="empty"><div class="empty-icon">👷</div>Sin empleados registrados</div></div>
+      </div>
+    </div>
+
+    <!-- CONFIG -->
+    <div id="tab-config" class="section-hidden">
+<div class="card"><h3 class="card-title" style="font-size:1rem;margin:0 0 6px">❓ Instructivo</h3><p style="font-size:13px;opacity:.8;margin-bottom:10px">Guía paso a paso de cómo usar la app, con preguntas frecuentes.</p><a href="ayuda/" target="_blank" rel="noopener" style="display:inline-block;padding:10px 16px;border-radius:10px;background:#25D366;color:#fff;font-weight:700;text-decoration:none">📖 Abrir instructivo</a></div>
+      <div class="card">
+        <div class="card-title">🎓 Modo Práctica</div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Carga un lavadero de ejemplo con 4 sucursales, empleados, ventas de los últimos 14 días, fidelización y gastos. Sirve para aprender o mostrar la app. Se puede quitar con un botón sin tocar tus datos reales.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          <button class="btn btn-primary btn-sm" onclick="cargarPractica()">🎓 Cargar datos de práctica</button>
+          <button class="btn btn-danger btn-sm" onclick="quitarPractica()">🧽 Quitar datos de práctica</button>
+        </div>
+      </div>
+      <div class="card">
+        <div class="card-title">💾 Backup de datos</div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Una copia de tus sucursales, ventas, gastos, fidelización y empleados. Se baja sola una vez por día al entrar; también podés bajarla cuando quieras o restaurar una anterior.</p>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+          <button class="btn btn-primary btn-sm" onclick="generarBackup()">📥 Descargar backup ahora</button>
+          <button class="btn btn-ghost btn-sm" onclick="document.getElementById('inputRestaurar').click()">📤 Restaurar backup</button>
+        </div>
+        <input type="file" id="inputRestaurar" accept=".json" style="display:none;" onchange="restaurarBackup(this)">
+        <p style="font-size:11px;color:var(--text2);">Último backup: <span id="ultimoBackupFecha">—</span></p>
+      </div>
+      <div class="card">
+        <div class="card-title">⚙️ Configuración</div>
+        <div style="margin-bottom:12px;"><label>Nombre del negocio</label><input type="text" id="cfgNombre" placeholder="Mi Lavadero"/></div>
+        <div style="margin-bottom:12px;"><label>Lavados para premio fidelización</label><input type="number" id="cfgUmbral" min="1" max="99" placeholder="10"/></div>
+        <button class="btn btn-primary btn-sm" onclick="guardarConfig()">💾 Guardar</button>
+      </div>
+
+      <div class="card">
+        <div class="card-title">👤 Mi cuenta</div>
+        <p style="font-size:13px;color:var(--text2);margin-bottom:12px;" id="cfgEmail">—</p>
+        <button class="btn btn-danger btn-sm" onclick="doLogout()">Cerrar sesión</button>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- MODAL SUCURSAL -->
+<div class="modal-overlay" id="modalSucursal">
+  <div class="modal">
+    <h3>🏪 Nueva sucursal</h3>
+    <div style="margin-bottom:12px;"><label>Nombre</label><input type="text" id="sucNombre" placeholder="Ej: Centro, Norte..."/></div>
+    <div style="margin-bottom:12px;"><label>Dirección (opcional)</label><input type="text" id="sucDireccion" placeholder="Av. Corrientes 1234"/></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalSucursal')">Cancelar</button>
+      <button class="btn btn-primary btn-sm" onclick="crearSucursal()">Crear</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL LINK -->
+<div class="modal-overlay" id="modalLink">
+  <div class="modal">
+    <h3>📲 Link de empleado</h3>
+    <p style="font-size:13px;color:var(--text2);margin-bottom:12px;">Compartí este link. El empleado entra sin contraseña y solo ve la Caja.</p>
+    <div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px;word-break:break-all;font-size:12px;color:var(--accent);margin-bottom:14px;" id="linkDisplay"></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;">
+      <button class="btn btn-ghost btn-sm" onclick="copiarLink()">📋 Copiar</button>
+      <button class="btn btn-wa btn-sm" onclick="compartirLinkWA()">📲 WhatsApp</button>
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalLink')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL EMPLEADO -->
+<div class="modal-overlay" id="modalEmpleado">
+  <div class="modal">
+    <h3>👷 Nuevo empleado</h3>
+    <div style="margin-bottom:12px;"><label>Nombre</label><input type="text" id="empNombre" placeholder="Ej: Juan Pérez"/></div>
+    <div style="margin-bottom:12px;"><label>Rol</label>
+      <select id="empRol"><option>Cajero</option><option>Encargado</option><option>Lavador</option></select>
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('modalEmpleado')">Cancelar</button>
+      <button class="btn btn-primary btn-sm" onclick="crearEmpleado()">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PIN -->
+<div class="modal-overlay" id="pinModal">
+  <div class="modal" style="max-width:300px;">
+    <h3 style="text-align:center;">🔐 Panel Admin</h3>
+    <div class="pin-display" id="pinDisplay">____</div>
+    <div class="pin-grid" id="pinGrid"></div>
+    <button class="btn btn-ghost btn-full" style="margin-top:10px;" onclick="closeModal('pinModal');resetPin()">Cancelar</button>
+  </div>
+</div>
+
+<!-- MODAL ADMIN -->
+<div class="modal-overlay" id="adminModal">
+  <div class="modal">
+    <h3>🛠️ Panel RavenTechs</h3>
+    <a href="muestrario.html" style="display:block;text-decoration:none;color:inherit;border:1px solid var(--accent);border-radius:12px;padding:10px 12px;margin-bottom:12px">🖥️ Muestrario en vivo (pantalla doble) →</a>
+    <p style="font-size:12px;color:var(--text2);margin-bottom:16px;">Usuario: <strong id="adminUserEmail"></strong></p>
+
+    <div style="margin-bottom:10px;"><label>Sucursales permitidas (1 = plan básico)</label>
+      <input type="hidden" id="adminLimiteSuc" value="1"/>
+      <div style="display:flex;gap:8px;">
+        <button type="button" class="btn btn-ghost btn-sm" data-suc="1" onclick="setLimSucAdmin(1)">1</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-suc="3" onclick="setLimSucAdmin(3)">Hasta 3</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-suc="99" onclick="setLimSucAdmin(99)">Todas</button>
+      </div></div>
+
+    <div style="margin-bottom:14px;display:flex;flex-direction:column;gap:10px;">
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+        <input type="checkbox" id="flagFidelizacion" style="width:auto;"/> Fidelización activa</label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+        <input type="checkbox" id="flagGastos" style="width:auto;"/> Gastos activo</label>
+      <label style="display:flex;align-items:center;gap:10px;cursor:pointer;">
+        <input type="checkbox" id="flagPersonal" style="width:auto;"/> Personal activo</label>
+    </div>
+
+    
+
+    <div class="modal-actions">
+      <button class="btn btn-ghost btn-sm" onclick="closeModal('adminModal')">Cerrar</button>
+      <button class="btn btn-primary btn-sm" onclick="guardarAdmin()">💾 Guardar</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastContainer"></div>
+
+<script>
+// =============================================
+//  FIREBASE CONFIG — lavar-b8b84
+// =============================================
+const firebaseConfig = {
+  apiKey: "AIzaSyDVcK9reiQuC6YUpX16DMjyYhtYiH40hbc",
+  authDomain: "lavar-b8b84.firebaseapp.com",
+  projectId: "lavar-b8b84",
+  storageBucket: "lavar-b8b84.firebasestorage.app",
+  messagingSenderId: "1064006581602",
+  appId: "1:1064006581602:web:fb5f0eea1dcff93d7a003b"
+};
+// ══════════ MUESTRARIO (pantalla doble) ══════════
+// muestrario.html abre la app dos veces: arriba el dueño (su sesión normal) y abajo el empleado por link (?s=CODIGO&muestra=1).
+// El empleado de la muestra usa una app de Firebase con otro nombre: su sesión anónima va a otro almacenamiento y no le
+// cierra la sesión al dueño. Como LavAR no escucha en vivo, el muestrario le avisa al dueño que recargue las ventas.
+// Sin ?muestra=1 todo funciona exactamente igual que siempre.
+const _MQS = new URLSearchParams(location.search);
+const MUESTRA = _MQS.get('muestra') === '1';
+const MUESTRA_CAJA = MUESTRA && !!_MQS.get('s');
+const _fbApp = MUESTRA_CAJA ? firebase.initializeApp(firebaseConfig, 'muestraCaja') : firebase.initializeApp(firebaseConfig);
+const auth = _fbApp.auth();
+const db   = _fbApp.firestore();
+function muestraAviso(tipo, txt, extra) {
+  if (!MUESTRA || parent === window) return;
+  try { parent.postMessage(Object.assign({ rtMuestra: true, tipo, txt: txt || '', vista: MUESTRA_CAJA ? 'caja' : 'dueno' }, extra || {}), location.origin); } catch(_) {}
+}
+if (MUESTRA && !MUESTRA_CAJA) {
+  // Pasa al muestrario el código de empleado de la sucursal activa y recarga las ventas cuando el empleado cobra
+  let _mEnviado = '';
+  setInterval(async () => {
+    if (!currentSucId || currentRole !== 'owner') return;
+    if (_mEnviado === currentSucId) return;
+    try {
+      const sd = await db.collection('sucursales').doc(currentSucId).get();
+      const cod = sd.exists && sd.data().codigo;
+      if (cod) { _mEnviado = currentSucId; muestraAviso('codigos', '', { codigos: [{ cod: String(cod), nombre: sd.data().nombre || 'Sucursal' }] }); }
+    } catch(_) {}
+  }, 1500);
+  window.addEventListener('message', ev => {
+    if (ev.origin !== location.origin || !ev.data || ev.data.rtShell !== true) return;
+    if (ev.data.tipo === 'refrescar' && typeof cargarVentasHoy === 'function') cargarVentasHoy();
+  });
+}
+
+  // LOG DE ERRORES — P5 ROBUSTEZ
+  function logError(origen, mensaje, extra) {
+    try {
+      var uid = auth.currentUser ? auth.currentUser.uid : 'anonimo';
+      db.collection('errores').add({
+        app: 'lavAR', origen: origen,
+        mensaje: String(mensaje),
+        extra: extra ? String(extra) : null,
+        uid: uid,
+        ts: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch(_) {}
+  }
+
+// =============================================
+//  STATE
+// =============================================
+let currentUser      = null;
+let currentRole      = 'owner';
+let currentSucId     = null;
+let currentSucNombre = '';
+let adminPin         = null; // ya no hay PIN: el panel abre solo con la cuenta admin
+let umbralFidel      = 10;
+let limiteSucursales = 1;
+let panelDueno = false, lvSucs = [];   // v2.5: Plus «Panel del dueño» (config/{uid}.panelDueno, lo activa el admin)
+let features         = { fidelizacion: false, gastos: false, personal: false };
+let tapCount         = 0;
+let tapTimer         = null;
+let pinBuffer        = '';
+let ventasHoy        = [];
+let linkActual       = '';
+
+// =============================================
+//  ANIMACIÓN AUTO CON AGUA
+// =============================================
+function buildCarScene(containerId, scale = 1) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  const w = Math.round(120 * scale), h = Math.round(80 * scale);
+  const drops = Array.from({length:8}, (_,i) => {
+    const left = 10 + i * (w / 8);
+    const delay = (i * 0.09).toFixed(2);
+    const dur   = (0.55 + Math.random() * 0.25).toFixed(2);
+    return `<div class="${containerId==='headerCarWrap'?'header-rain':'rain-drop'}"
+      style="left:${left}px;top:0;height:${Math.round(18*scale)}px;
+      animation-delay:${delay}s;animation-duration:${dur}s;"></div>`;
+  }).join('');
+
+  const carColor = '#3b9eff';
+  const carW = Math.round(90*scale), carH = Math.round(38*scale);
+  const carTop = Math.round(h - carH - 4);
+
+  el.style.position = 'relative';
+  el.style.width = w + 'px';
+  el.style.height = h + 'px';
+  el.innerHTML = drops + `
+    <svg width="${carW}" height="${carH}" viewBox="0 0 90 38"
+      style="position:absolute;bottom:4px;left:50%;transform:translateX(-50%);">
+      <rect x="5" y="16" width="80" height="18" rx="4" fill="${carColor}" opacity=".9"/>
+      <path d="M18 16 Q22 4 38 4 L58 4 Q72 4 76 16Z" fill="${carColor}"/>
+      <rect x="22" y="6" width="14" height="9" rx="2" fill="#c8e6ff" opacity=".7"/>
+      <rect x="40" y="6" width="14" height="9" rx="2" fill="#c8e6ff" opacity=".7"/>
+      <circle cx="22" cy="34" r="6" fill="#1a1a2e" stroke="#888" stroke-width="1.5"/>
+      <circle cx="22" cy="34" r="3" fill="#555"/>
+      <circle cx="68" cy="34" r="6" fill="#1a1a2e" stroke="#888" stroke-width="1.5"/>
+      <circle cx="68" cy="34" r="3" fill="#555"/>
+      <rect x="2" y="22" width="8" height="4" rx="2" fill="#ffe082"/>
+      <rect x="80" y="22" width="8" height="4" rx="2" fill="#ef5350"/>
+    </svg>`;
+}
+
+// =============================================
+//  INIT
+// =============================================
+let authInitialized = false;
+
+window.addEventListener('DOMContentLoaded', () => {
+  buildCarScene('loadingCar', 1.2);
+
+
+
+  auth.onAuthStateChanged(async (user) => {
+    // Solo ignorar si ya está la UI montada (evitar doble init)
+    if (authInitialized && document.getElementById('appShell').classList.contains('active')) return;
+    authInitialized = true;
+
+    const params = new URLSearchParams(window.location.search);
+    // El código se recuerda en el dispositivo (la app instalada abre sin ?s=)
+    let codeSuc = params.get('s');
+    if (!MUESTRA) try {
+      if (codeSuc) localStorage.setItem('lavar_cod_cajero', codeSuc);
+      else if (user && !user.isAnonymous) localStorage.removeItem('lavar_cod_cajero');   // dueño iniciando sesión: este dispositivo deja de ser caja
+      else if (user) codeSuc = localStorage.getItem('lavar_cod_cajero');                  // cajero anónimo que abre la app instalada sin ?s=
+    } catch(_) {}
+
+    if (codeSuc) {
+      await initEmpleado(codeSuc);
+    } else if (user) {
+      currentUser = user;
+      currentRole = 'owner';
+      await initDueno();
+    } else {
+      hideLoading();
+      showLogin();
+    }
+  });
+
+  // Anti-colgado
+  setTimeout(() => {
+    if (document.getElementById('loadingScreen').style.display !== 'none') {
+      hideLoading();
+      showLogin();
+    }
+  }, 8000);
+});
+
+
+async function initEmpleado(codeSuc) {
+  try {
+    const snap = await db.collection('lavArLinks').doc(codeSuc).get();
+    if (!snap.exists) { try { localStorage.removeItem('lavar_cod_cajero'); } catch(_) {} hideLoading(); showToast('Código inválido', 'danger'); return; }
+    const d = snap.data();
+    currentSucId = d.sucursalId; currentSucNombre = d.nombre;
+    await auth.signInAnonymously();
+    currentUser = auth.currentUser; currentRole = 'employee';
+    // Registra a este cajero como miembro de SU sucursal (las reglas solo dejan operar a los registrados con un código válido)
+    try {
+      await db.collection('sucursales').doc(currentSucId).collection('cajeros').doc(currentUser.uid)
+        .set({ codigo: codeSuc, ultimoAcceso: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true });
+    } catch(e) { console.warn('cajero', e); }
+    hideLoading(); initUI(); initOffline(); chequearBackupDiario();
+  } catch(e) { hideLoading(); showToast('Error: ' + e.message, 'danger'); }
+}
+
+const RT_DEMO_DIAS = 14;
+/* ── Tus primeros pasos: 4 pasos que se tildan solos, solo durante la prueba gratis y solo para el dueño. Se guarda en este celular; no toca datos. ── */
+var rtEnPrueba = false;
+function rtChkClave() { return 'rt_chk_' + ((currentUser && currentUser.uid) || 'x'); }
+function rtChkLeer() { try { return JSON.parse(localStorage.getItem(rtChkClave()) || '{}') || {}; } catch (_) { return {}; } }
+function rtChkGuardar(o) { try { localStorage.setItem(rtChkClave(), JSON.stringify(o)); } catch (_) {} }
+function rtChkVisible() {
+  if (!currentUser || currentRole !== 'owner') return false;
+  if (rtChkLeer().fin) return false;
+  return rtEnPrueba || !!(window.rtIsAdmin && window.rtIsAdmin());
+}
+var RT_PASOS = [
+  { k: 'venta',  t: 'Registrá tu primer lavado en «Caja»',       ir: function () { switchTab('caja'); } },
+  { k: 'hist',   t: 'Mirá tus ventas en «Historial»',            ir: function () { switchTab('historial'); } },
+  { k: 'cierre', t: 'Probá «Ver resumen» del día en «Caja»',        ir: function () { switchTab('caja'); } },
+  { k: 'config', t: 'Poné el nombre de tu negocio en «Config»',  ir: function () { switchTab('config'); } }
+];
+function rtChkMarcar(k) { try { if (!rtChkVisible()) return; var o = rtChkLeer(); if (o[k]) return; o[k] = 1; rtChkGuardar(o); rtChkPintar(); } catch (_) {} }
+function rtChkPintar() {
+  var box = document.getElementById('rtChecklist'); if (!box) return;
+  try {
+    if (!rtChkVisible()) { box.innerHTML = ''; return; }
+    var o = rtChkLeer(), hechos = RT_PASOS.filter(function (p) { return o[p.k]; }).length;
+    if (hechos === RT_PASOS.length) { o.fin = 1; rtChkGuardar(o); box.innerHTML = ''; showToast('🎉 ¡Listo! Ya sabés lo básico de lavAR'); return; }
+    box.innerHTML = '<div class="rt-chk"><div class="tt"><span>🚀 Tus primeros pasos (' + hechos + ' de ' + RT_PASOS.length + ')</span><button type="button" onclick="rtChkOcultar()">Ocultar</button></div><div class="barra"><i style="width:' + Math.round(hechos * 100 / RT_PASOS.length) + '%"></i></div>'
+      + RT_PASOS.map(function (p, i) { return '<button type="button" class="paso' + (o[p.k] ? ' ok' : '') + '" onclick="rtChkIr(' + i + ')"><span class="ck">' + (o[p.k] ? '✓' : '') + '</span><span>' + p.t + '</span></button>'; }).join('') + '</div>';
+  } catch (_) { box.innerHTML = ''; }
+}
+function rtChkIr(i) { var p = RT_PASOS[i]; if (p && !rtChkLeer()[p.k]) p.ir(); }
+function rtChkOcultar() { var o = rtChkLeer(); o.fin = 1; rtChkGuardar(o); var b = document.getElementById('rtChecklist'); if (b) b.innerHTML = ''; }
+function rtCartelDemo(dias) {
+  rtEnPrueba = true; rtChkPintar();
+  if (document.getElementById('rtDemoCartel')) return;
+  const urgente = dias <= 3;
+  const b = document.createElement('a');
+  b.id = 'rtDemoCartel';
+  b.href = 'https://wa.me/5491136547592?text=' + encodeURIComponent('Hola RavenTechs, quiero activar mi cuenta de LavAR');
+  b.target = '_blank';
+  b.textContent = '🎓 Prueba gratis: ' + (dias === 1 ? 'te queda 1 día' : 'te quedan ' + dias + ' días') + ' · Activar mi cuenta';
+  b.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);z-index:9000;padding:5px 14px;border-radius:99px;font:600 12px system-ui,sans-serif;text-decoration:none;white-space:nowrap;color:#fff;background:' + (urgente ? '#dc2626' : '#1d4ed8') + ';box-shadow:0 2px 8px rgba(0,0,0,.25);' + (urgente ? 'animation:rtDemoBlink 1.2s ease-in-out infinite;' : '');
+  const st = document.createElement('style'); st.textContent = '@keyframes rtDemoBlink{50%{opacity:.55}}';
+  document.head.appendChild(st); document.body.appendChild(b);
+}
+function rtPantallaDemoVencida() {
+  document.body.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#0b0d12;color:#eef0f6;"><div style="font-size:56px;margin-bottom:12px">🔒</div><h2 style="margin-bottom:12px;">Terminó tu prueba gratis</h2><p style="color:#9aa;margin-bottom:20px;max-width:320px;line-height:1.6">Tus 14 días de prueba terminaron. Tus datos están guardados y no se perdió nada. Activá tu cuenta para seguir usando LavAR.</p><a href="https://wa.me/5491136547592?text=Hola%20RavenTechs%2C%20quiero%20activar%20mi%20cuenta%20de%20LavAR" target="_blank" style="background:#25D366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;">Activar mi cuenta por WhatsApp</a></div>';
+}
+// Admin: pasar a cliente real o dar 7 días más
+async function rtPasarACliente(uid) {
+  if (!confirm('¿Pasar esta cuenta a cliente real? Se quita el vencimiento de la prueba.')) return;
+  try { await db.collection('config').doc(uid).set({ demoHasta: null }, { merge: true }); rtCargarClientes(); } catch(e) { alert('Error: ' + e.message); }
+}
+async function rtExtenderDemo(uid, dias) {
+  try {
+    const sn = await db.collection('config').doc(uid).get(); const d = sn.data() || {};
+    const base = Math.max(Date.now(), (d.demoHasta && d.demoHasta.toMillis) ? d.demoHasta.toMillis() : Date.now());
+    await db.collection('config').doc(uid).set({ demoHasta: firebase.firestore.Timestamp.fromMillis(base + dias * 86400000), activo: true }, { merge: true });
+    rtCargarClientes();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+async function initDueno() {
+  try {
+    const cfg = await db.collection('config').doc(currentUser.uid).get();
+    if (cfg.exists) {
+      const d = cfg.data();
+      adminPin         = null;
+      umbralFidel      = d.umbral          || 10;
+      limiteSucursales = d.limiteSucursales|| 1;
+      panelDueno       = !!d.panelDueno;
+      features         = d.features        || { fidelizacion:false, gastos:false, personal:false };
+      // RavenTechs: cuenta suspendida por admin (agregado, no afecta cuentas existentes)
+      if (d.activo === false) {
+        hideLoading();
+        document.body.innerHTML = '<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#0b0d12;color:#eef0f6;"><h2 style="margin-bottom:12px;">Cuenta inactiva</h2><p style="color:#9aa;margin-bottom:20px;">Contactanos para reactivar tu cuenta.</p><a href="https://wa.me/5491136547592?text=Hola%2C%20necesito%20reactivar%20mi%20cuenta%20de%20LavAR" target="_blank" style="background:#25D366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;">Escribir por WhatsApp</a></div>';
+        return;
+      }
+      // Prueba gratis de 14 días: demoHasta = fin; null = cliente real (lo pasa el admin); sin campo = cuenta anterior, la prueba arranca hoy
+      if (!(window.rtIsAdmin && window.rtIsAdmin())) {
+        let demoMs = (d.demoHasta === undefined) ? undefined : (d.demoHasta === null ? null : (d.demoHasta.toMillis ? d.demoHasta.toMillis() : null));
+        if (demoMs === undefined) {
+          const hasta = firebase.firestore.Timestamp.fromMillis(Date.now() + RT_DEMO_DIAS * 86400000);
+          try { await db.collection('config').doc(currentUser.uid).set({ demoHasta: hasta }, { merge: true }); demoMs = hasta.toMillis(); } catch(_) { demoMs = null; }
+        }
+        if (demoMs) {
+          const dias = Math.ceil((demoMs - Date.now()) / 86400000);
+          if (dias <= 0) { hideLoading(); rtPantallaDemoVencida(); return; }
+          rtCartelDemo(dias);
+        }
+      }
+    } else {
+      // RavenTechs: backfill de email para el panel admin (no afecta nada existente) + prueba gratis de 14 días
+      db.collection('config').doc(currentUser.uid).set({ email: currentUser.email, activo: true, demoHasta: firebase.firestore.Timestamp.fromMillis(Date.now() + RT_DEMO_DIAS * 86400000), creadoEn: firebase.firestore.FieldValue.serverTimestamp() }, { merge: true }).catch(()=>{});
+      if (!(window.rtIsAdmin && window.rtIsAdmin())) rtCartelDemo(RT_DEMO_DIAS);
+    }
+    if (cfg.exists && !cfg.data().email) {
+      db.collection('config').doc(currentUser.uid).set({ email: currentUser.email }, { merge: true }).catch(()=>{});
+    }
+  } catch(e) {}
+  if (!currentSucId) {
+    try {
+      const sucs = await db.collection('sucursales')
+        .where('ownerUid','==',currentUser.uid).limit(1).get();
+      if (!sucs.empty) {
+        currentSucId = sucs.docs[0].id;
+        currentSucNombre = sucs.docs[0].data().nombre;
+      }
+    } catch(e) {}
+  }
+  hideLoading(); initUI();
+  if (typeof chequearBackupDiario === 'function') chequearBackupDiario();   // v2.4: antes solo se llamaba al entrar un empleado
+}
+
+function initUI() {
+  buildCarScene('headerCarWrap', 0.55);
+  document.getElementById('headerSucursal').textContent = currentSucNombre || 'Sin sucursal';
+  document.getElementById('headerRole').textContent     = currentRole === 'owner' ? '👑 Dueño' : '👷 Empleado';
+
+  if (currentRole === 'owner') {
+    document.querySelectorAll('.owner-only').forEach(el => el.classList.remove('section-hidden'));
+    applyFeatureFlags();
+  }
+
+  document.getElementById('appShell').classList.add('active');
+  if (document.getElementById('cfgEmail'))
+    document.getElementById('cfgEmail').textContent = currentUser?.email || 'Anónimo';
+
+  buildPinGrid();
+  switchTab('caja');
+  cargarVentasHoy();
+  if (currentRole === 'owner') cargarSucursales();
+}
+
+function applyFeatureFlags() {
+  const tabs = document.querySelectorAll('.plus-tab');
+  tabs.forEach(t => t.classList.add('section-hidden'));
+
+  if (features.fidelizacion) document.querySelector('[data-tab="fidelizacion"]')?.classList.remove('section-hidden');
+  if (features.gastos)       document.querySelector('[data-tab="gastos"]')?.classList.remove('section-hidden');
+  if (features.personal)     document.querySelector('[data-tab="personal"]')?.classList.remove('section-hidden');
+}
+
+// =============================================
+//  AUTH
+// =============================================
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value.trim();
+  const pass  = document.getElementById('loginPass').value;
+  if (!email || !pass) { showToast('Completá email y contraseña', 'danger'); return; }
+  try { await auth.signInWithEmailAndPassword(email, pass); }
+  catch(e) { showToast('Error: ' + e.message, 'danger'); }
+}
+
+async function doLoginGoogle() {
+  try {
+    const provider = (window.rtProv||function(p){return p})(new firebase.auth.GoogleAuthProvider());
+    await auth.signInWithPopup(provider);
+    window.location.reload();
+  } catch(e) { showToast('Error al iniciar sesión: ' + e.message, 'danger'); }
+}
+
+async function showRegister() {
+  const email = prompt('Email para la nueva cuenta:');
+  const pass  = prompt('Contraseña (mínimo 6 caracteres):');
+  if (!email || !pass) return;
+  try { await auth.createUserWithEmailAndPassword(email, pass); showToast('Cuenta creada ✅'); }
+  catch(e) { showToast('Error: ' + e.message, 'danger'); }
+}
+
+function doLogout() { auth.signOut().then(() => location.reload()); }
+
+// =============================================
+//  TABS
+// =============================================
+function switchTab(name) {
+  document.querySelectorAll('.nav-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  ['caja','historial','sucursales','dueno','fidelizacion','gastos','personal','config'].forEach(t => {
+    const el = document.getElementById('tab-' + t);
+    if (el) el.classList.toggle('section-hidden', t !== name);
+  });
+  if (name === 'historial') { cargarHistorialHoy(); rtChkMarcar('hist'); }
+  if (name === 'caja') rtChkPintar();
+  if (name === 'config') cargarConfig();
+  if (name === 'sucursales') cargarSucursales();
+  if (name === 'dueno') lvRenderDueno();
+  if (name === 'gastos') cargarGastos();
+  if (name === 'personal') cargarPersonal();
+}
+
+// =============================================
+//  VENTAS
+// =============================================
+async function registrarVenta() {
+  if (!currentSucId) { showToast('Sin sucursal activa', 'danger'); return; }
+  const precio = parseFloat(document.getElementById('vPrecio').value);
+  if (!precio || isNaN(precio) || precio <= 0) { showToast('Ingresá un precio válido', 'danger'); return; }
+  const patente = document.getElementById('vPatente').value.trim().toUpperCase();
+  const venta = {
+    servicio: document.getElementById('vServicio').value,
+    precio, metodo: document.getElementById('vMetodo').value,
+    obs: document.getElementById('vObs').value.trim(),
+    patente: patente || null,
+    fecha: firebase.firestore.FieldValue.serverTimestamp(),
+    fechaStr: new Date().toISOString().split('T')[0],
+    sucursalId: currentSucId, uid: currentUser.uid
+  };
+  if (!estaOnline) {
+    try {
+      await idbAdd('ventas_pendientes', venta);
+      actualizarBadge();
+      showToast('📴 Venta guardada offline — se sincronizará al reconectar'); rtChkMarcar('venta');
+      document.getElementById('vPatente').value = '';
+      document.getElementById('vPrecio').value  = '';
+      document.getElementById('vObs').value     = '';
+    } catch(e) { showToast('Error local: ' + e.message, 'danger'); }
+    return;
+  }
+  try {
+    await db.collection('ventas').add(venta);
+    if (patente && features.fidelizacion) await actualizarFidel(patente, precio);
+    showToast('✅ Venta registrada'); rtChkMarcar('venta');
+    muestraAviso('marca', 'Lavado $' + Number(precio).toLocaleString('es-AR') + (patente ? ' · ' + patente : ''));
+    document.getElementById('vPatente').value = '';
+    document.getElementById('vPrecio').value  = '';
+    document.getElementById('vObs').value     = '';
+    cargarVentasHoy();
+  } catch(e) { showToast('Error: ' + e.message, 'danger'); }
+}
+
+async function cargarVentasHoy() {
+  if (!currentSucId) return;
+  const hoy = new Date().toISOString().split('T')[0];
+  try {
+    const snap = await db.collection('ventas')
+      .where('sucursalId','==',currentSucId)
+      .where('fechaStr','==',hoy)
+      .orderBy('fecha','desc').get();
+    ventasHoy = snap.docs.map(d => ({id:d.id,...d.data()}));
+    renderVentasHoy(); actualizarStats();
+  } catch(e) {}
+}
+
+function renderVentasHoy() {
+  const tbody = document.getElementById('ventasHoyBody');
+  if (!ventasHoy.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-icon">🚿</div>Sin ventas aún</div></td></tr>';
+    return;
+  }
+  tbody.innerHTML = ventasHoy.map(v => `
+    <tr>
+      <td>${v.fecha?.toDate ? v.fecha.toDate().toLocaleTimeString('es-AR',{hour:'2-digit',minute:'2-digit'}) : '—'}</td>
+      <td>${v.servicio}</td>
+      <td>${v.patente ? `<span class="badge badge-blue">${v.patente}</span>` : '—'}</td>
+      <td>${v.metodo}</td>
+      <td><strong>$${Number(v.precio).toLocaleString('es-AR')}</strong></td>
+      <td>${currentRole==='owner' ? `<button class="btn btn-danger btn-sm" onclick="eliminarVenta('${v.id}')">🗑️</button>` : ''}</td>
+    </tr>`).join('');
+}
+
+function actualizarStats() {
+  const total    = ventasHoy.reduce((s,v) => s+v.precio, 0);
+  const efectivo = ventasHoy.filter(v => v.metodo==='Efectivo').reduce((s,v) => s+v.precio, 0);
+  document.getElementById('statVentas').textContent   = ventasHoy.length;
+  document.getElementById('statTotal').textContent    = '$'+total.toLocaleString('es-AR');
+  document.getElementById('statEfectivo').textContent = '$'+efectivo.toLocaleString('es-AR');
+  document.getElementById('statDigital').textContent  = '$'+(total-efectivo).toLocaleString('es-AR');
+}
+
+async function eliminarVenta(id) {
+  if (!confirm('¿Eliminar esta venta?')) return;
+  await db.collection('ventas').doc(id).delete();
+  showToast('Venta eliminada'); cargarVentasHoy();
+}
+
+// =============================================
+//  CIERRE DE CAJA + WHATSAPP
+// =============================================
+function generarResumen() {
+  const hoy      = new Date().toLocaleDateString('es-AR');
+  const total    = ventasHoy.reduce((s,v) => s+v.precio, 0);
+  const efectivo = ventasHoy.filter(v => v.metodo==='Efectivo').reduce((s,v) => s+v.precio, 0);
+  const desglose = {};
+  ventasHoy.forEach(v => { desglose[v.metodo] = (desglose[v.metodo]||0) + v.precio; });
+  const desgloseTxt = Object.entries(desglose).map(([k,v]) => `  • ${k}: $${v.toLocaleString('es-AR')}`).join('\n');
+  return `🚗 *lavAR — Cierre de Caja*\n📅 ${hoy} | 🏪 ${currentSucNombre}\n\n🔢 Ventas: ${ventasHoy.length}\n💰 Total: $${total.toLocaleString('es-AR')}\n\n📊 Desglose:\n${desgloseTxt}\n\n💵 Efectivo: $${efectivo.toLocaleString('es-AR')}\n💳 Digital:  $${(total-efectivo).toLocaleString('es-AR')}`;
+}
+
+function cerrarCaja() {
+  if (!ventasHoy.length) { showToast('No hay ventas hoy', 'danger'); return; }
+  alert(generarResumen().replace(/\*/g,'')); rtChkMarcar('cierre');
+}
+
+function enviarResumenWA() {
+  if (!ventasHoy.length) { showToast('No hay ventas hoy', 'danger'); return; }
+  window.open('https://wa.me/?text=' + encodeURIComponent(generarResumen()), '_blank'); rtChkMarcar('cierre');
+}
+
+// =============================================
+//  HISTORIAL
+// =============================================
+async function cargarHistorialHoy() {
+  const hoy = new Date().toISOString().split('T')[0];
+  document.getElementById('filtroDesde').value = hoy;
+  document.getElementById('filtroHasta').value = hoy;
+  await filtrarHistorial();
+}
+async function filtrarHistorial() {
+  if (!currentSucId) return;
+  const desde = document.getElementById('filtroDesde').value;
+  const hasta = document.getElementById('filtroHasta').value;
+  if (!desde || !hasta) return;
+  try {
+    const snap = await db.collection('ventas')
+      .where('sucursalId','==',currentSucId)
+      .where('fechaStr','>=',desde)
+      .where('fechaStr','<=',hasta)
+      .orderBy('fechaStr','desc')   // ← Cambiado aquí
+      .get();
+    const ventas = snap.docs.map(d => ({id:d.id,...d.data()}));
+    const tbody  = document.getElementById('historialBody');
+    if (!ventas.length) {
+      tbody.innerHTML = '<tr><td colspan="5"><div class="empty"><div class="empty-icon">📄</div>Sin ventas en ese período</div></td></tr>';
+      document.getElementById('historialTotales').textContent = '';
+      return;
+    }
+    tbody.innerHTML = ventas.map(v => `
+      <tr><td>${v.fechaStr}</td><td>${v.servicio}</td>
+      <td>${v.patente ? `<span class="badge badge-blue">${v.patente}</span>` : '—'}</td>
+      <td>${v.metodo}</td><td>$${Number(v.precio).toLocaleString('es-AR')}</td></tr>`).join('');
+    const total = ventas.reduce((s,v) => s+v.precio, 0);
+    document.getElementById('historialTotales').innerHTML =
+      `<strong>Total período:</strong> $${total.toLocaleString('es-AR')} | <strong>Ventas:</strong> ${ventas.length}`;
+    window._historialData = ventas;
+  } catch(e) { 
+    console.error(e);
+    showToast('Error al cargar historial: ' + e.message, 'danger'); 
+  }
+}
+
+
+function exportarCSV() {
+  const data = window._historialData;
+  if (!data?.length) { showToast('Filtrá el historial primero', 'danger'); return; }
+  const headers = ['Fecha','Servicio','Patente','Método','Precio','Observaciones'];
+  const rows = data.map(v => [v.fechaStr, v.servicio, v.patente||'', v.metodo, v.precio, v.obs||'']);
+  const csv  = [headers,...rows].map(r => r.map(c => `"${c}"`).join(',')).join('\n');
+  const a = Object.assign(document.createElement('a'), {
+    href: URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8;'})),
+    download: `lavar-${Date.now()}.csv`
+  });
+  a.click();
+}
+
+// =============================================
+//  FIDELIZACIÓN
+// =============================================
+async function actualizarFidel(patente, precio) {
+  const ref = db.collection('fidelizacion').doc(`${currentSucId}_${patente}`);
+  await db.runTransaction(async tx => {
+    const doc = await tx.get(ref);
+    if (!doc.exists) {
+      tx.set(ref, { patente, sucursalId:currentSucId, lavados:1, totalGastado:precio, ultimoLavado:new Date() });
+    } else {
+      const d = doc.data();
+      const n = (d.lavados||0) + 1;
+      tx.update(ref, { lavados:n, totalGastado:(d.totalGastado||0)+precio, ultimoLavado:new Date() });
+      if (n % umbralFidel === 0) showToast(`⭐ ${patente} — ¡Lavado gratis! (${n} lavados)`, 'success');
+    }
+  });
+}
+
+async function buscarFidelizacion() {
+  const patente = document.getElementById('buscarPatente').value.trim().toUpperCase();
+  if (!patente || !currentSucId) return;
+  const snap = await db.collection('fidelizacion').doc(`${currentSucId}_${patente}`).get();
+  const div  = document.getElementById('fidelizacionResult');
+  if (!snap.exists) { div.innerHTML = '<p style="color:var(--text2);font-size:13px">Sin historial para esa patente.</p>'; return; }
+  const d = snap.data();
+  const restantes = umbralFidel - (d.lavados % umbralFidel);
+  div.innerHTML = `<div class="stat-grid">
+    <div class="stat-box"><div class="stat-num">${d.lavados}</div><div class="stat-lbl">Lavados</div></div>
+    <div class="stat-box"><div class="stat-num">${restantes}</div><div class="stat-lbl">Para premio</div></div>
+    <div class="stat-box"><div class="stat-num">$${Number(d.totalGastado||0).toLocaleString('es-AR')}</div><div class="stat-lbl">Gastado</div></div>
+  </div>`;
+}
+
+// =============================================
+//  GASTOS
+// =============================================
+async function registrarGasto() {
+  if (!currentSucId) { showToast('Sin sucursal activa', 'danger'); return; }
+  const monto = parseFloat(document.getElementById('gMonto').value);
+  if (!monto || monto <= 0) { showToast('Ingresá un monto válido', 'danger'); return; }
+  const concepto = document.getElementById('gConcepto').value.trim();
+  if (!concepto) { showToast('Ingresá un concepto', 'danger'); return; }
+  await db.collection('gastos').add({
+    concepto, monto, metodo: document.getElementById('gMetodo').value,
+    proveedor: document.getElementById('gProveedor').value.trim() || null,
+    fecha: firebase.firestore.FieldValue.serverTimestamp(),
+    fechaStr: new Date().toISOString().split('T')[0],
+    sucursalId: currentSucId, uid: currentUser.uid
+  });
+  showToast('✅ Gasto registrado');
+  document.getElementById('gConcepto').value  = '';
+  document.getElementById('gMonto').value     = '';
+  document.getElementById('gProveedor').value = '';
+  cargarGastos();
+}
+
+async function cargarGastos() {
+  if (!currentSucId) return;
+  const hoy = new Date().toISOString().split('T')[0];
+  const snap = await db.collection('gastos')
+    .where('sucursalId','==',currentSucId)
+    .where('fechaStr','==',hoy)
+    .orderBy('fecha','desc').get();
+  const gastos = snap.docs.map(d => ({id:d.id,...d.data()}));
+  const tbody  = document.getElementById('gastosBody');
+  if (!gastos.length) {
+    tbody.innerHTML = '<tr><td colspan="6"><div class="empty"><div class="empty-icon">💸</div>Sin gastos hoy</div></td></tr>'; return;
+  }
+  tbody.innerHTML = gastos.map(g => `
+    <tr><td>${g.fechaStr}</td><td>${g.concepto}</td><td>${g.proveedor||'—'}</td>
+    <td>${g.metodo}</td><td>$${Number(g.monto).toLocaleString('es-AR')}</td>
+    <td><button class="btn btn-danger btn-sm" onclick="eliminarGasto('${g.id}')">🗑️</button></td></tr>`).join('');
+}
+
+async function eliminarGasto(id) {
+  if (!confirm('¿Eliminar este gasto?')) return;
+  await db.collection('gastos').doc(id).delete();
+  showToast('Gasto eliminado'); cargarGastos();
+}
+
+// =============================================
+//  PERSONAL
+// =============================================
+function openModalEmpleado() { openModal('modalEmpleado'); }
+
+
+// =============================================
+//  MODO PRÁCTICA (v2.3) — todo lleva _demo:true y se quita sin tocar datos reales
+// =============================================
+const PRACTICA_SUCS = [['Lavadero Centro','Av. San Martín 1200'],['Sede Norte','Ruta 8 km 22'],['Sede Sur','Calle 25 de Mayo 850'],['Sede Oeste','Av. Rivadavia 4300']];
+const PRACTICA_SERV = [['Lavado simple',25000,0.5],['Lavado completo',40000,0.22],['Lavado interior',35000,0.12],['Encerado',55000,0.1],['Detailing',120000,0.06]];
+const _rnd = (a,b) => a + Math.floor(Math.random()*(b-a+1));
+async function _commitOps(ops) {
+  for (let i=0; i<ops.length; i+=400) {
+    const b = db.batch();
+    ops.slice(i,i+400).forEach(o => o[1] === null ? b.delete(o[0]) : b.set(o[0], o[1]));
+    await b.commit();
+  }
+}
+async function cargarPractica() {
+  if (!currentUser) return;
+  if (!confirm('Se carga un lavadero de práctica: 4 sucursales, empleados, ventas de 14 días, fidelización y gastos de mentira. Se pueden quitar después. ¿Seguir?')) return;
+  try {
+    const uid = currentUser.uid;
+    const ya = await db.collection('sucursales').where('ownerUid','==',uid).where('_demo','==',true).get();
+    if (!ya.empty) { showToast('Ya hay una práctica cargada. Quitala primero.', 'danger'); return; }
+    showToast('Cargando práctica…');
+    const ops = [], hoy = new Date(), pl = ['AB','AC','AD','AE','AF','AG'];
+    const patentes = Array.from({length:40}, () => pl[_rnd(0,5)] + _rnd(100,999) + String.fromCharCode(65+_rnd(0,25)) + String.fromCharCode(65+_rnd(0,25)));
+    const emps = [['Marcela','Encargado'],['Lucas','Cajero'],['Diego','Lavador']];
+    for (let si=0; si<PRACTICA_SUCS.length; si++) {
+      const [nombre,direccion] = PRACTICA_SUCS[si], sref = db.collection('sucursales').doc(), codigo = Math.random().toString(36).substring(2,8).toUpperCase();
+      ops.push([sref, {nombre, direccion, codigo, ownerUid:uid, uid, creado:firebase.firestore.Timestamp.fromDate(hoy), _demo:true}]);
+      ops.push([db.collection('lavArLinks').doc(codigo), {sucursalId:sref.id, nombre, ownerUid:uid, _demo:true}]);
+      emps.slice(0, si===0 ? 3 : 2).forEach(([en,rol]) => {
+        const c2 = Math.random().toString(36).substring(2,8).toUpperCase();
+        ops.push([db.collection('empleados').doc(), {nombre:en, rol, codigo:c2, sucursalId:sref.id, ownerUid:uid, creado:firebase.firestore.Timestamp.fromDate(hoy), _demo:true}]);
+        ops.push([db.collection('lavArLinks').doc(c2), {sucursalId:sref.id, nombre, ownerUid:uid, _demo:true}]);
+      });
+      const fidel = {};
+      for (let d=0; d<14; d++) {
+        const dia = new Date(hoy); dia.setDate(hoy.getDate()-d);
+        const n = _rnd(10,18) + (si===0 ? 6 : 0);
+        for (let k=0; k<n; k++) {
+          let r = Math.random(), acc = 0, sv = PRACTICA_SERV[0];
+          for (const x of PRACTICA_SERV) { acc += x[2]; if (r <= acc) { sv = x; break; } }
+          const f = new Date(dia); f.setHours(_rnd(8,19), _rnd(0,59), _rnd(0,59));
+          const m = Math.random(), metodo = m<0.4 ? 'Efectivo' : (m<0.65 ? 'Transferencia' : (m<0.85 ? 'Débito' : 'QR'));
+          const pat = patentes[_rnd(0,patentes.length-1)];
+          ops.push([db.collection('ventas').doc(), {servicio:sv[0], precio:sv[1], metodo, obs:'', patente:pat, fecha:firebase.firestore.Timestamp.fromDate(f), fechaStr:f.toISOString().split('T')[0], sucursalId:sref.id, uid, _demo:true}]);
+          const fd = fidel[pat] || (fidel[pat] = {lavados:0, total:0, ult:f});
+          fd.lavados++; fd.total += sv[1]; if (f > fd.ult) fd.ult = f;
+        }
+      }
+      Object.keys(fidel).forEach(pat => ops.push([db.collection('fidelizacion').doc(sref.id+'_'+pat), {patente:pat, sucursalId:sref.id, uid, lavados:fidel[pat].lavados, totalGastado:fidel[pat].total, ultimoLavado:fidel[pat].ult, _demo:true}]));
+      [['Shampoo y cera',85000,1],['Agua y luz',60000,3],['Sueldo lavador (adelanto)',120000,4]].forEach(g => {
+        const f = new Date(hoy); f.setDate(hoy.getDate()-g[2]);
+        ops.push([db.collection('gastos').doc(), {concepto:g[0], monto:g[1], metodo:'Efectivo', proveedor:null, fecha:firebase.firestore.Timestamp.fromDate(f), fechaStr:f.toISOString().split('T')[0], sucursalId:sref.id, uid, _demo:true}]);
+      });
+    }
+    await _commitOps(ops);
+    showToast('✅ Práctica cargada: 4 sucursales. Mirá Sucursales y activá una.');
+    if (typeof cargarSucursales === 'function') cargarSucursales();
+  } catch(e) { logError('cargarPractica', e.message); showToast('Error: ' + e.message, 'danger'); }
+}
+async function quitarPractica() {
+  if (!currentUser) return;
+  if (!confirm('Se quitan SOLO los datos de práctica (sucursales, empleados, ventas, gastos y fidelización marcados). Tus datos reales no se tocan. ¿Seguir?')) return;
+  try {
+    showToast('Quitando práctica…');
+    const ops = [], uid = currentUser.uid;
+    const demoSucIds = [];
+    for (const [c,campo] of [['sucursales','ownerUid'],['empleados','ownerUid'],['lavArLinks','ownerUid']]) {
+      const s = await db.collection(c).where(campo,'==',uid).where('_demo','==',true).get();
+      s.forEach(d => { ops.push([d.ref,null]); if (c === 'sucursales') demoSucIds.push(d.id); });
+    }
+    // Ventas, gastos y fidelización se buscan por sucursal (así lo exigen las reglas de seguridad)
+    for (const sid of demoSucIds) {
+      for (const c of ['ventas','gastos','fidelizacion']) {
+        const s = await db.collection(c).where('sucursalId','==',sid).where('_demo','==',true).get();
+        s.forEach(d => ops.push([d.ref,null]));
+      }
+    }
+    await _commitOps(ops);
+    showToast('✅ Datos de práctica quitados');
+    if (typeof cargarSucursales === 'function') cargarSucursales();
+  } catch(e) { logError('quitarPractica', e.message); showToast('Error: ' + e.message, 'danger'); }
+}
+
+async function crearEmpleado() {
+  const nombre = document.getElementById('empNombre').value.trim();
+  if (!nombre) { showToast('Ingresá un nombre', 'danger'); return; }
+  const codigo = Math.random().toString(36).substring(2,8).toUpperCase();
+  const ref = await db.collection('empleados').add({
+    nombre, rol: document.getElementById('empRol').value,
+    codigo, sucursalId: currentSucId, ownerUid: currentUser.uid,
+    creado: firebase.firestore.FieldValue.serverTimestamp()
+  });
+  await db.collection('lavArLinks').doc(codigo).set({
+    sucursalId: currentSucId, nombre: currentSucNombre, ownerUid: currentUser.uid
+  });
+  showToast('✅ Empleado creado');
+  closeModal('modalEmpleado');
+  cargarPersonal();
+}
+
+async function cargarPersonal() {
+  if (!currentSucId) return;
+  const snap = await db.collection('empleados')
+    .where('sucursalId','==',currentSucId).get();
+  const cont = document.getElementById('personalList');
+  if (snap.empty) {
+    cont.innerHTML = '<div class="empty"><div class="empty-icon">👷</div>Sin empleados registrados</div>'; return;
+  }
+  cont.innerHTML = snap.docs.map(d => {
+    const e = d.data();
+    const link = `${location.origin}${location.pathname}?s=${e.codigo}`;
+    return `<div style="background:var(--bg3);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <div><strong>${e.nombre}</strong> <span class="badge badge-blue">${e.rol}</span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        <button class="btn btn-ghost btn-sm" onclick="mostrarLink('${link}')">🔗 Link</button>
+        <button class="btn btn-wa btn-sm" onclick="compartirEmpleadoWA('${link}','${e.nombre}')">📲</button>
+        <button class="btn btn-danger btn-sm" onclick="eliminarEmpleado('${d.id}','${e.codigo}')">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function compartirEmpleadoWA(link, nombre) {
+  const msg = `🚗 lavAR — Acceso de ${nombre}:\n${link}`;
+  window.open('https://wa.me/?text='+encodeURIComponent(msg), '_blank');
+}
+
+async function eliminarEmpleado(id, codigo) {
+  if (!confirm('¿Eliminar este empleado?')) return;
+  await db.collection('empleados').doc(id).delete();
+  await db.collection('lavArLinks').doc(codigo).delete();
+  showToast('Empleado eliminado'); cargarPersonal();
+}
+
+// =============================================
+//  SUCURSALES
+// =============================================
+function openModalSucursal() {
+  if (currentRole !== 'owner') return;
+  openModal('modalSucursal');
+}
+
+async function crearSucursal() {
+  const nombre    = document.getElementById('sucNombre').value.trim();
+  const direccion = document.getElementById('sucDireccion').value.trim();
+  if (!nombre) { showToast('Ingresá un nombre', 'danger'); return; }
+
+  // Verificar límite
+  const existentes = await db.collection('sucursales').where('ownerUid','==',currentUser.uid).get();
+  if (existentes.size >= limiteSucursales) {
+    showToast('Límite de sucursales alcanzado. Contactanos para ampliar.', 'danger'); return;
+  }
+
+  const codigo = Math.random().toString(36).substring(2,8).toUpperCase();
+  const ref = await db.collection('sucursales').add({
+    nombre, direccion, codigo, ownerUid: currentUser.uid,
+    creado: firebase.firestore.FieldValue.serverTimestamp()
+  });
+  await db.collection('lavArLinks').doc(codigo).set({
+    sucursalId: ref.id, nombre, ownerUid: currentUser.uid
+  });
+  if (!currentSucId) {
+    currentSucId = ref.id; currentSucNombre = nombre;
+    document.getElementById('headerSucursal').textContent = nombre;
+  }
+  showToast('✅ Sucursal creada'); closeModal('modalSucursal'); cargarSucursales();
+}
+
+async function cargarSucursales() {
+  if (currentRole !== 'owner') return;
+  const snap = await db.collection('sucursales').where('ownerUid','==',currentUser.uid).get();
+  const cont = document.getElementById('sucursalesList');
+  lvSucs = snap.docs.map(d => ({ id: d.id, nombre: d.data().nombre || 'Sucursal' }));
+  lvPintarMulti();
+  if (snap.empty) {
+    cont.innerHTML = '<div class="empty"><div class="empty-icon">🏪</div>Sin sucursales. Creá la primera.</div>'; return;
+  }
+  cont.innerHTML = snap.docs.map(d => {
+    const s = d.data();
+    const link = `${location.origin}${location.pathname}?s=${s.codigo}`;
+    return `<div style="background:var(--bg3);border-radius:var(--radius-sm);padding:14px;margin-bottom:8px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px;">
+      <div>
+        <div style="font-weight:700;">${s.nombre} ${currentSucId===d.id?'<span class="badge badge-green">Activa</span>':''}</div>
+        <div style="font-size:11px;color:var(--text2);">${s.direccion||''}</div>
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;">
+        ${currentSucId!==d.id?`<button class="btn btn-ghost btn-sm" onclick="seleccionarSucursal('${d.id}','${s.nombre}')">Activar</button>`:''}
+        <button class="btn btn-primary btn-sm" onclick="mostrarLink('${link}')">🔗 Link empleado</button>
+        <button class="btn btn-danger btn-sm" onclick="eliminarSucursal('${d.id}')">🗑️</button>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ── v2.5: varios locales ──────────────────────────────────────
+function lvMulti() { return currentRole === 'owner' && (limiteSucursales > 1 || lvSucs.length > 1); }
+function lvPlus() { return panelDueno || (currentUser && rtEsAdmin(currentUser.email)); }
+function lvPintarMulti() {
+  try {
+    const tb = document.getElementById('lvTabDueno');
+    if (tb) { tb.style.display = lvMulti() ? '' : 'none'; tb.textContent = lvPlus() ? '📊 Dueño' : '🔒 Dueño'; }
+    const caja = document.getElementById('tab-caja'); if (!caja) return;
+    let bar = document.getElementById('lvLocalBar');
+    if (!lvMulti() || lvSucs.length < 2) { if (bar) bar.remove(); return; }
+    if (!bar) { bar = document.createElement('div'); bar.id = 'lvLocalBar'; bar.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:0 0 10px'; caja.insertBefore(bar, caja.firstChild); }
+    bar.textContent = '';
+    const l0 = document.createElement('span'); l0.style.cssText = 'font-size:12px;color:var(--text2)'; l0.textContent = 'Local:'; bar.appendChild(l0);
+    lvSucs.forEach(x => {
+      const b = document.createElement('button'); b.type = 'button'; b.textContent = x.nombre;
+      b.style.cssText = 'font-size:12px;font-weight:700;padding:6px 12px;border-radius:14px;cursor:pointer;border:1px solid var(--accent,#2563eb);' + (x.id === currentSucId ? 'background:var(--accent,#2563eb);color:#fff;' : 'background:transparent;color:var(--accent,#2563eb);');
+      b.onclick = () => { seleccionarSucursal(x.id, x.nombre); };
+      bar.appendChild(b);
+    });
+  } catch (_) {}
+}
+async function lvRenderDueno() {
+  const box = document.getElementById('lvDuenoBody'); if (!box) return;
+  if (!lvPlus()) {
+    const wa = 'https://wa.me/5491136547592?text=' + encodeURIComponent('Hola RavenTechs, quiero el Plus Panel del dueño de lavAR');
+    box.innerHTML = '<div style="text-align:center;padding:20px 10px"><div style="font-size:46px">🔒</div><h2 style="margin:8px 0 6px">Panel del dueño <span style="font-size:.6em">⭐ Plus</span></h2>' +
+      '<p style="color:var(--text2);font-size:.9rem;line-height:1.5;max-width:320px;margin:0 auto 16px">Mirá todos tus locales juntos: cuánto vendió cada uno hoy, el total general y entrá al detalle de cada sucursal sin salir de tu cuenta.</p>' +
+      '<a href="' + wa + '" target="_blank" rel="noopener" style="display:inline-block;background:#25D366;color:#fff;padding:12px 20px;border-radius:12px;font-weight:700;text-decoration:none">📲 Quiero activarlo</a></div>';
+    return;
+  }
+  box.textContent = 'Cargando…';
+  const hoy = new Date().toISOString().split('T')[0];
+  const rs = await Promise.all(lvSucs.map(async x => {
+    try {
+      const sn = await db.collection('ventas').where('sucursalId', '==', x.id).where('fechaStr', '==', hoy).get();
+      let t = 0; sn.docs.forEach(d => { t += Number(d.data().precio) || 0; });
+      return { x, n: sn.size, t };
+    } catch (e) { return { x, n: 0, t: 0, err: 1 }; }
+  }));
+  const tot = rs.reduce((a, r) => a + r.t, 0), cant = rs.reduce((a, r) => a + r.n, 0);
+  const money = v => '$' + Math.round(v).toLocaleString('es-AR');
+  box.textContent = '';
+  const h = document.createElement('div'); h.style.cssText = 'text-align:center;margin-bottom:12px';
+  h.innerHTML = '<div style="font-size:12px;color:var(--text2)">Ventas de hoy · todos los locales</div><div style="font-size:30px;font-weight:800">' + money(tot) + '</div><div style="font-size:12px;color:var(--text2)">' + cant + ' venta' + (cant === 1 ? '' : 's') + '</div>';
+  box.appendChild(h);
+  rs.forEach(r => {
+    const c = document.createElement('div'); c.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:8px;background:var(--bg3);border-radius:var(--radius-sm);padding:12px;margin-bottom:8px';
+    const l = document.createElement('div'); const nm = document.createElement('div'); nm.style.fontWeight = '700'; nm.textContent = '🏪 ' + r.x.nombre;
+    const sb = document.createElement('div'); sb.style.cssText = 'font-size:12px;color:var(--text2)'; sb.textContent = r.err ? 'No se pudo leer' : (r.n + ' venta' + (r.n === 1 ? '' : 's') + ' · ' + money(r.t));
+    l.appendChild(nm); l.appendChild(sb); c.appendChild(l);
+    const b = document.createElement('button'); b.className = 'btn btn-ghost btn-sm'; b.textContent = r.x.id === currentSucId ? 'Ver historial' : 'Ver detalle';
+    b.onclick = () => { if (r.x.id !== currentSucId) seleccionarSucursal(r.x.id, r.x.nombre); switchTab('historial'); };
+    c.appendChild(b); box.appendChild(c);
+  });
+}
+async function rtTogglePanelDueno(uid, on) {
+  try { await db.collection('config').doc(uid).set({ panelDueno: !!on }, { merge: true }); rtCargarClientes(); }
+  catch (e) { alert('Error: ' + e.message); }
+}
+window.rtTogglePanelDueno = rtTogglePanelDueno;
+
+function seleccionarSucursal(id, nombre) {
+  currentSucId = id; currentSucNombre = nombre;
+  document.getElementById('headerSucursal').textContent = nombre;
+  showToast(`Sucursal activa: ${nombre}`); cargarSucursales(); cargarVentasHoy(); lvPintarMulti();
+}
+
+async function eliminarSucursal(id) {
+  if (!confirm('¿Eliminar sucursal? El historial se conserva.')) return;
+  await db.collection('sucursales').doc(id).delete();
+  if (currentSucId === id) { currentSucId = null; currentSucNombre = ''; }
+  showToast('Sucursal eliminada'); cargarSucursales();
+}
+
+function mostrarLink(link) {
+  linkActual = link;
+  document.getElementById('linkDisplay').textContent = link;
+  openModal('modalLink');
+}
+function copiarLink() { navigator.clipboard.writeText(linkActual).then(() => showToast('Link copiado')); }
+function compartirLinkWA() {
+  window.open('https://wa.me/?text='+encodeURIComponent('🚗 lavAR — Acceso de caja:\n'+linkActual), '_blank');
+}
+
+// =============================================
+//  CONFIG
+// =============================================
+async function cargarConfig() {
+  const snap = await db.collection('config').doc(currentUser.uid).get();
+  if (snap.exists) {
+    const d = snap.data();
+    document.getElementById('cfgUmbral').value = d.umbral || 10;
+    document.getElementById('cfgNombre').value = d.nombre || '';
+  }
+}
+
+async function guardarConfig() {
+  const umbral = parseInt(document.getElementById('cfgUmbral').value)||10;
+  const nombre = document.getElementById('cfgNombre').value.trim();
+  await db.collection('config').doc(currentUser.uid).set({umbral,nombre},{merge:true});
+  umbralFidel = umbral; showToast('✅ Configuración guardada'); if (nombre) rtChkMarcar('config');
+}
+
+// =============================================
+//  ADMIN PIN (5 toques en el auto del header)
+// =============================================
+function adminTap() {
+  tapCount++;
+  clearTimeout(tapTimer);
+  tapTimer = setTimeout(() => tapCount = 0, 1800);
+  if (tapCount >= 5) { tapCount = 0; if (window.rtIsAdmin && window.rtIsAdmin()) abrirAdminLavar(); }
+}
+
+function buildPinGrid() {
+  const grid = document.getElementById('pinGrid');
+  ['1','2','3','4','5','6','7','8','9','←','0','✓'].forEach(k => {
+    const btn = document.createElement('div');
+    btn.className = 'pin-btn'; btn.textContent = k;
+    btn.onclick = () => pinKey(k);
+    grid.appendChild(btn);
+  });
+}
+
+function pinKey(k) {
+  if (k==='←') pinBuffer = pinBuffer.slice(0,-1);
+  else if (k==='✓') { verificarPin(); return; }
+  else if (pinBuffer.length < 4) pinBuffer += k;
+  document.getElementById('pinDisplay').textContent = '●'.repeat(pinBuffer.length).padEnd(4,'_');
+}
+
+function setLimSucAdmin(n) {
+  document.getElementById('adminLimiteSuc').value = n;
+  document.querySelectorAll('[data-suc]').forEach(b => { const on = +b.dataset.suc === n; b.style.background = on ? 'var(--accent, #0ea5e9)' : ''; b.style.color = on ? '#fff' : ''; });
+}
+function abrirAdminLavar() {
+  document.getElementById('adminUserEmail').textContent  = currentUser?.email || '—';
+  setLimSucAdmin(limiteSucursales >= 99 ? 99 : (limiteSucursales >= 3 ? 3 : 1));
+  document.getElementById('flagFidelizacion').checked    = features.fidelizacion;
+  document.getElementById('flagGastos').checked          = features.gastos;
+  document.getElementById('flagPersonal').checked        = features.personal;
+  openModal('adminModal');
+}
+function verificarPin() {
+  if (adminPin !== null && pinBuffer === adminPin) {
+    closeModal('pinModal'); resetPin();
+    // Precargar valores actuales en el modal admin
+    document.getElementById('adminUserEmail').textContent  = currentUser?.email || '—';
+    document.getElementById('adminLimiteSuc').value        = limiteSucursales;
+    document.getElementById('flagFidelizacion').checked    = features.fidelizacion;
+    document.getElementById('flagGastos').checked          = features.gastos;
+    document.getElementById('flagPersonal').checked        = features.personal;
+    setTimeout(() => openModal('adminModal'), 200);
+  } else { showToast('PIN incorrecto', 'danger'); resetPin(); }
+}
+
+function resetPin() { pinBuffer = ''; document.getElementById('pinDisplay').textContent = '____'; }
+
+async function guardarAdmin() {
+  const nuevoPin = '';
+  const limSuc   = parseInt(document.getElementById('adminLimiteSuc').value)||1;
+  const newFeatures = {
+    fidelizacion: document.getElementById('flagFidelizacion').checked,
+    gastos:       document.getElementById('flagGastos').checked,
+    personal:     document.getElementById('flagPersonal').checked
+  };
+  const update = { limiteSucursales: limSuc, features: newFeatures };
+  if (nuevoPin.length===4 && /^\d+$/.test(nuevoPin)) { update.pin = nuevoPin; adminPin = nuevoPin; }
+  limiteSucursales = limSuc; features = newFeatures;
+  await db.collection('config').doc(currentUser.uid).set(update, {merge:true});
+  applyFeatureFlags();
+  showToast('✅ Configuración guardada'); closeModal('adminModal');
+}
+
+// =============================================
+//  HELPERS UI
+// =============================================
+function showLogin() {
+  document.getElementById('loadingScreen').style.display = 'none';
+  document.getElementById('appShell').classList.remove('active');
+  document.getElementById('appShell').style.display = 'none';
+  document.getElementById('loginScreen').classList.add('active');
+  window.scrollTo(0, 0);
+}
+function hideLoading() {
+  const s = document.getElementById('loadingScreen');
+  s.classList.add('hidden');
+  s.style.display = 'none';
+}
+function openModal(id)  { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+function showToast(msg, type='info') {
+  const t = document.createElement('div');
+  t.className = `toast ${type}`; t.textContent = msg;
+  document.getElementById('toastContainer').appendChild(t);
+  setTimeout(() => t.remove(), 3500);
+}
+
+  // SERVICE WORKER — P3 ROBUSTEZ
+  if ('serviceWorker' in navigator) {
+    Promise.resolve()
+      .catch(function(e){ logError('sw', e); });
+  }
+
+// ══════════ OFFLINE-FIRST lavAR v2.3 ══════════
+var estaOnline = navigator.onLine;
+var IDB_NAME = 'lavar-offline';
+var IDB_VER = 1;
+var idb = null;
+
+function abrirIDB() {
+  return new Promise(function(res, rej) {
+    var req = indexedDB.open(IDB_NAME, IDB_VER);
+    req.onupgradeneeded = function(e) {
+      var d = e.target.result;
+      if (!d.objectStoreNames.contains('ventas_pendientes'))
+        d.createObjectStore('ventas_pendientes', { keyPath: 'localId', autoIncrement: true });
+      if (!d.objectStoreNames.contains('backup_store'))
+        d.createObjectStore('backup_store', { keyPath: 'id' });
+    };
+    req.onsuccess = function(e) { idb = e.target.result; res(idb); };
+    req.onerror = function(e) { rej(e); };
+  });
+}
+
+function idbAdd(store, obj) {
+  return new Promise(function(res, rej) {
+    var req = idb.transaction(store, 'readwrite').objectStore(store).add(obj);
+    req.onsuccess = function() { res(req.result); };
+    req.onerror = function(e) { rej(e); };
+  });
+}
+
+function idbGetAll(store) {
+  return new Promise(function(res, rej) {
+    var req = idb.transaction(store, 'readonly').objectStore(store).getAll();
+    req.onsuccess = function() { res(req.result); };
+    req.onerror = function(e) { rej(e); };
+  });
+}
+
+function idbDelete(store, key) {
+  return new Promise(function(res, rej) {
+    var req = idb.transaction(store, 'readwrite').objectStore(store).delete(key);
+    req.onsuccess = function() { res(); };
+    req.onerror = function(e) { rej(e); };
+  });
+}
+
+function actualizarBadge() {
+  if (!idb) return;
+  idbGetAll('ventas_pendientes').then(function(v) {
+    var total = v.length;
+    var box = document.getElementById('offlineBadgeBox');
+    var cnt = document.getElementById('offlineBadgeCount');
+    if (box) box.style.display = total > 0 ? '' : 'none';
+    if (cnt) cnt.textContent = total;
+  });
+}
+
+function sincronizarPendientes() {
+  if (!idb || !estaOnline) return;
+  idbGetAll('ventas_pendientes').then(function(ventas) {
+    var i = 0;
+    function siguiente() {
+      if (i >= ventas.length) {
+        actualizarBadge();
+        if (ventas.length > 0) { showToast('✅ ' + ventas.length + ' ventas sincronizadas'); cargarVentasHoy(); }
+        return;
+      }
+      var v = ventas[i++];
+      var localId = v.localId;
+      var data = {};
+      for (var k in v) { if (k !== 'localId') data[k] = v[k]; }
+      data.fecha = firebase.firestore.FieldValue.serverTimestamp();
+      db.collection('ventas').add(data)
+        .then(function() { return idbDelete('ventas_pendientes', localId); })
+        .then(siguiente)
+        .catch(function(e) { console.error('sync error:', e); });
+    }
+    siguiente();
+  });
+}
+
+function actualizarEstadoConexion(online) {
+  estaOnline = online;
+  var banner = document.getElementById('offlineBanner');
+  if (banner) banner.style.display = online ? 'none' : 'block';
+  if (online) sincronizarPendientes();
+}
+
+window.addEventListener('online', function() { actualizarEstadoConexion(true); });
+window.addEventListener('offline', function() { actualizarEstadoConexion(false); });
+
+function initOffline() {
+  abrirIDB().then(function() {
+    actualizarEstadoConexion(navigator.onLine);
+    actualizarBadge();
+  }).catch(function(e) { console.error('IDB error:', e); });
+}
+
+
+// ══════════ BACKUP ESTÁNDAR 2.4 ══════════
+// Automático: una vez por día al entrar el dueño. Baja el archivo JSON al dispositivo y deja una copia en IndexedDB (las últimas 7).
+// Manual y restaurar: Config → 💾 Backup de datos. Las fechas de Firestore (Timestamp) se guardan con una marca reversible.
+// Incluye sucursales y, de cada una, ventas, gastos, fidelización y empleados + links de acceso. Ventas offline sin sincronizar no están hasta que se sincronicen.
+function _bkCfg() { return { app: 'lavAR', ls: 'lavar-ultimo-backup', ver: '2.4', porSuc: ['ventas', 'gastos', 'fidelizacion', 'empleados'] }; }
+function _bkHoy() {
+  const d = new Date();
+  return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+}
+function _bkSer(v) {
+  if (v && typeof v === 'object') {
+    if (typeof v.toMillis === 'function' && 'seconds' in v && 'nanoseconds' in v) return { __ts: [v.seconds, v.nanoseconds] };
+    if (Array.isArray(v)) return v.map(_bkSer);
+    const o = {}; Object.keys(v).forEach(k => { o[k] = _bkSer(v[k]); }); return o;
+  }
+  return v;
+}
+function _bkRev(v) {
+  if (v && typeof v === 'object') {
+    if (Array.isArray(v)) return v.map(_bkRev);
+    if (Array.isArray(v.__ts) && v.__ts.length === 2) return new firebase.firestore.Timestamp(v.__ts[0], v.__ts[1]);
+    const o = {}; Object.keys(v).forEach(k => { o[k] = _bkRev(v[k]); }); return o;
+  }
+  return v;
+}
+async function _bkLeer(ref) {
+  const s = await ref.get();
+  return s.docs.map(d => Object.assign({ _id: d.id }, _bkSer(d.data())));
+}
+function _bkIdb(fecha, json) {
+  return new Promise(function (res) {
+    try {
+      const rq = indexedDB.open('lavar-backup', 1);
+      rq.onupgradeneeded = function () { rq.result.createObjectStore('b', { keyPath: 'fecha' }); };
+      rq.onsuccess = function () {
+        const idb = rq.result, tx = idb.transaction('b', 'readwrite'), st = tx.objectStore('b');
+        st.put({ fecha: fecha, json: json });
+        st.getAllKeys().onsuccess = function (e) { const ks = e.target.result.sort(); while (ks.length > 7) st.delete(ks.shift()); };
+        tx.oncomplete = function () { idb.close(); res(true); };
+        tx.onerror = tx.onabort = function () { idb.close(); res(false); };
+      };
+      rq.onerror = function () { res(false); };
+    } catch (e) { res(false); }
+  });
+}
+function _bkDescargar(json, fecha) {
+  const blob = new Blob([json], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url; a.download = 'lavar-backup-' + fecha + '.json';
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+async function _bkCommit(ops) {
+  for (let i = 0; i < ops.length; i += 400) {
+    const batch = db.batch();
+    ops.slice(i, i + 400).forEach(function (o) { if (o[2]) batch.set(o[0], o[1], { merge: true }); else batch.set(o[0], o[1]); });
+    await batch.commit();
+  }
+}
+async function generarBackup(silencioso) {
+  const C = _bkCfg();
+  if (currentRole !== 'owner') { if (!silencioso) showToast('Solo el dueño puede hacer el backup', 'danger'); return; }
+  const uid = currentUser ? currentUser.uid : null; if (!uid) return;
+  try {
+    if (!silencioso) showToast('Preparando backup…');
+    const sucSnap = await db.collection('sucursales').where('ownerUid', '==', uid).get();
+    const sucursales = [];
+    for (const s of sucSnap.docs) {
+      const sd = {};
+      for (const n of C.porSuc) sd[n] = await _bkLeer(db.collection(n).where('sucursalId', '==', s.id));
+      sucursales.push(Object.assign({ _id: s.id }, _bkSer(s.data()), { _datos: sd }));
+    }
+    const linksSnap = await db.collection('lavArLinks').where('ownerUid', '==', uid).get();
+    const cfgSnap = await db.collection('config').doc(uid).get();
+    const cfg = cfgSnap.exists ? cfgSnap.data() : {};
+    const fecha = _bkHoy();
+    const backup = {
+      app: C.app, version: C.ver, fecha: new Date().toISOString(), uid: uid, sucursales: sucursales,
+      links: linksSnap.docs.map(function (d) { return Object.assign({ _id: d.id }, d.data()); }),
+      ajustes: { umbral: cfg.umbral, nombre: cfg.nombre }
+    };
+    const json = JSON.stringify(backup);
+    _bkDescargar(json, fecha);
+    await _bkIdb(fecha, json);
+    try { localStorage.setItem(C.ls, fecha); } catch (e) {}
+    const el = document.getElementById('ultimoBackupFecha'); if (el) el.textContent = fecha;
+    if (!silencioso) showToast('✅ Backup descargado');
+  } catch (e) { logError('generarBackup', e.message); if (!silencioso) showToast('Error al generar backup: ' + e.message, 'danger'); }
+}
+async function restaurarBackup(input) {
+  const C = _bkCfg();
+  const file = input.files && input.files[0];
+  if (!file) return;
+  try {
+    if (currentRole !== 'owner') { showToast('Solo el dueño puede restaurar', 'danger'); return; }
+    const uid = currentUser ? currentUser.uid : null; if (!uid) { showToast('Iniciá sesión primero', 'danger'); return; }
+    const bk = JSON.parse(await file.text());
+    if (bk.app !== C.app || !Array.isArray(bk.sucursales)) { showToast('El archivo no es un backup de ' + C.app, 'danger'); return; }
+    let total = 0;
+    bk.sucursales.forEach(function (s) { total += 1; Object.keys(s._datos || {}).forEach(function (k) { total += (s._datos[k] || []).length; }); });
+    if (!confirm('Se van a volver a cargar ' + total + ' registros en tu cuenta. Los que ya existen se reemplazan por los del archivo; el resto queda como está. ¿Continuar?')) return;
+    showToast('Restaurando…');
+    const ops = [];
+    const propio = function (r) {   // si el archivo es de otra cuenta, los registros pasan a ser de esta
+      if (r.uid === bk.uid) r.uid = uid;
+      if (r.ownerUid === bk.uid) r.ownerUid = uid;
+      return r;
+    };
+    bk.sucursales.forEach(function (s) {
+      const r = Object.assign({}, s), id = r._id, sd = r._datos || {}; delete r._id; delete r._datos;
+      if (!id) return;
+      ops.push([db.collection('sucursales').doc(id), propio(_bkRev(r))]);
+      C.porSuc.forEach(function (n) {
+        (sd[n] || []).forEach(function (d) {
+          const x = Object.assign({}, d), xid = x._id; delete x._id;
+          if (xid) ops.push([db.collection(n).doc(xid), propio(_bkRev(x))]);
+        });
+      });
+    });
+    (bk.links || []).forEach(function (l) {
+      const r = Object.assign({}, l), id = r._id; delete r._id;
+      if (id) ops.push([db.collection('lavArLinks').doc(id), propio(r)]);
+    });
+    const aj = {}; if (bk.ajustes && bk.ajustes.umbral != null) aj.umbral = bk.ajustes.umbral; if (bk.ajustes && bk.ajustes.nombre != null) aj.nombre = bk.ajustes.nombre;   // PIN, plan y permisos nunca se pisan desde un archivo
+    if (Object.keys(aj).length) ops.push([db.collection('config').doc(uid), aj, true]);
+    await _bkCommit(ops);
+    showToast('✅ Backup restaurado (' + ops.length + ' registros)');
+    setTimeout(function () { location.reload(); }, 1500);
+  } catch (e) { logError('restaurarBackup', e.message); showToast('Error al restaurar: ' + e.message, 'danger'); }
+  finally { input.value = ''; }
+}
+function chequearBackupDiario() {
+  const C = _bkCfg();
+  if (currentRole !== 'owner') return;
+  let ultimo = null; try { ultimo = localStorage.getItem(C.ls); } catch (e) {}
+  const el = document.getElementById('ultimoBackupFecha'); if (el && ultimo) el.textContent = ultimo;
+  if (ultimo !== _bkHoy()) setTimeout(function () { generarBackup(true); }, 5000);
+}
+// ══════════ FIN BACKUP ══════════
+
+
+// ══════════ PANEL RAVENTECHS — Mis Clientes (agregado, aislado) ══════════
+const RT_ADMIN_EMAIL = 'rgaraventa@gmail.com';
+
+function rtEsAdmin(email) { return email === RT_ADMIN_EMAIL; }
+
+function rtAbrirPanelClientes() {
+  let overlay = document.getElementById('rtPanelOverlay');
+  if (overlay) { overlay.style.display = 'flex'; rtCargarClientes(); return; }
+
+  overlay = document.createElement('div');
+  overlay.id = 'rtPanelOverlay';
+  overlay.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.75);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;font-family:system-ui,sans-serif;';
+  overlay.innerHTML = `
+    <div style="background:#12161e;border-radius:14px;max-width:520px;width:100%;max-height:85vh;overflow-y:auto;padding:20px;color:#eef0f6;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;">
+        <h2 style="font-size:18px;font-weight:800;margin:0;">🦅 Mis Clientes — LavAR</h2>
+        <button id="rtPanelClose" style="background:none;border:none;color:#9aa;font-size:22px;cursor:pointer;">×</button>
+      </div>
+      <div id="rtClientesList">Cargando...</div>
+    </div>`;
+  document.body.appendChild(overlay);
+  document.getElementById('rtPanelClose').onclick = () => overlay.style.display = 'none';
+  rtCargarClientes();
+}
+
+async function rtCargarClientes() {
+  const lista = document.getElementById('rtClientesList');
+  if (!lista) return;
+  try {
+    const snap = await db.collection('config').get();
+    if (snap.empty) { lista.innerHTML = '<p style="color:#9aa;text-align:center;padding:12px;">Sin clientes registrados aún.</p>'; return; }
+    const docs = [];
+    snap.forEach(d => docs.push({ id: d.id, ...d.data() }));
+    docs.sort((a, b) => (b.creadoEn?.seconds || 0) - (a.creadoEn?.seconds || 0));
+
+    lista.innerHTML = docs.map(cl => {
+      const activo = cl.activo !== false;
+      const badge = activo
+        ? '<span style="background:rgba(39,174,96,.15);color:#27ae60;font-size:10px;padding:2px 8px;border-radius:10px;">● Activo</span>'
+        : '<span style="background:rgba(239,68,68,.15);color:#ef4444;font-size:10px;padding:2px 8px;border-radius:10px;">● Inactivo</span>';
+      const limiteSuc = cl.limiteSucursales ?? 1;
+      return `<div style="background:#1a1f2b;border-radius:10px;padding:12px;margin-bottom:8px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:8px;">
+          <div>
+            <div style="font-size:13px;font-weight:700;">${cl.email || cl.id}</div>
+            <div style="font-size:11px;color:#9aa;">${limiteSuc} sucursal(es) · ${cl.demoHasta === null ? 'Cliente real' : (cl.demoHasta && cl.demoHasta.toMillis ? (Math.ceil((cl.demoHasta.toMillis() - Date.now()) / 86400000) > 0 ? 'Prueba: ' + Math.ceil((cl.demoHasta.toMillis() - Date.now()) / 86400000) + ' días' : 'Prueba vencida') : 'Sin prueba')}</div>
+          </div>
+          ${badge}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          <select onchange="rtCambiarLimiteSuc('${cl.id}',this.value)" style="flex:1;font-size:12px;padding:6px;border-radius:6px;">
+            <option value="1" ${limiteSuc==1?'selected':''}>1 sucursal</option>
+            <option value="3" ${limiteSuc==3?'selected':''}>3 sucursales</option>
+            <option value="99" ${limiteSuc==99?'selected':''}>Ilimitado</option>
+          </select>
+          <button onclick="rtTogglePanelDueno('${cl.id}', ${!cl.panelDueno})" style="font-size:11px;padding:6px 10px;border-radius:6px;cursor:pointer;background:rgba(245,158,11,.15);color:#f59e0b;border:1px solid rgba(245,158,11,.4);">${cl.panelDueno ? '⭐ Panel dueño: ACTIVO (quitar)' : '⭐ Activar Panel dueño'}</button>
+          <button onclick="rtPasarACliente('${cl.id}')" style="font-size:11px;padding:6px 10px;border-radius:6px;cursor:pointer;background:rgba(39,174,96,.15);color:#27ae60;border:1px solid rgba(39,174,96,.3);">✅ Pasar a cliente</button>
+          <button onclick="rtExtenderDemo('${cl.id}', 7)" style="font-size:11px;padding:6px 10px;border-radius:6px;cursor:pointer;background:rgba(37,99,235,.15);color:#60a5fa;border:1px solid rgba(37,99,235,.3);">+7 días</button>
+          <button onclick="rtExtenderDemo('${cl.id}', 30)" style="font-size:11px;padding:6px 10px;border-radius:6px;cursor:pointer;background:rgba(37,99,235,.15);color:#60a5fa;border:1px solid rgba(37,99,235,.3);">+30 días</button>
+          <button onclick="rtToggleActivo('${cl.id}', ${activo})" style="font-size:11px;padding:6px 10px;border-radius:6px;cursor:pointer;${activo?'background:rgba(239,68,68,.15);color:#ef4444;border:1px solid rgba(239,68,68,.3);':'background:rgba(39,174,96,.15);color:#27ae60;border:1px solid rgba(39,174,96,.3);'}">${activo?'🚫 Desactivar':'✅ Activar'}</button>
+        </div>
+      </div>`;
+    }).join('');
+  } catch(e) {
+    lista.innerHTML = '<p style="color:#ef4444;">Error: ' + e.message + '</p>';
+  }
+}
+
+async function rtToggleActivo(uid, estaActivo) {
+  try {
+    await db.collection('config').doc(uid).set({ activo: !estaActivo }, { merge: true });
+    rtCargarClientes();
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+async function rtCambiarLimiteSuc(uid, valor) {
+  try {
+    await db.collection('config').doc(uid).set({ limiteSucursales: parseInt(valor) }, { merge: true });
+  } catch(e) { alert('Error: ' + e.message); }
+}
+
+window.rtToggleActivo = rtToggleActivo; window.rtPasarACliente = rtPasarACliente; window.rtExtenderDemo = rtExtenderDemo;
+window.rtCambiarLimiteSuc = rtCambiarLimiteSuc;
+
+(function rtCheckAdminShortcut() {
+  const params = new URLSearchParams(window.location.search);
+  if (params.get('admin') !== '1') return;
+  auth.onAuthStateChanged((user) => {
+    if (user && rtEsAdmin(user.email)) {
+      setTimeout(rtAbrirPanelClientes, 1200);
+    }
+  });
+})();
+// ══════════ FIN PANEL RAVENTECHS ══════════
+
+
+</script>
+</body>
+</html>
