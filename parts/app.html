@@ -2,7 +2,11 @@
 <!--
 =====================================================================
  V-WINDS · RavenTechs
- Versión: 1.9.0 (beta) · Fecha: 11/12/2026
+ Versión: 1.9.1 (beta) · Fecha: 27/12/2026
+
+ CAMBIOS 1.9.1
+  · Diseño base RavenTechs, solo aspecto: rojo y negro en oscuro, rojo y blanco en claro, letras Archivo y Atkinson,
+    botones tipo tecla, tarjetas planas y sello "Hecho por RavenTechs" al pie. No cambia el pronóstico ni los ajustes guardados.
 
  CAMBIOS 1.9.0
   · Capa "Viento animado" (botón 🌬️ sobre el mapa): partículas que fluyen según la dirección del viento, verde/amarillo/rojo según
@@ -91,7 +95,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0b1220">
+<meta name="theme-color" content="#12161D">
 <title>V-Winds · vientos de Buenos Aires</title>
 <meta name="description" content="Los 10 lugares con más viento ahora en la provincia de Buenos Aires.">
 <link rel="manifest" href="manifest.webmanifest">
@@ -178,6 +182,63 @@ h2{font-size:17px;margin:6px 2px 8px}
 (function(){try{var t=(JSON.parse(localStorage.getItem('winds.v1')||'{}')).tema||'auto';
 if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';document.documentElement.dataset.theme=t}catch(e){document.documentElement.dataset.theme='dark'}})();
 </script>
+<!-- RavenTechs · Diseño base v1 (2026-12-27): solo aspecto. Letras, colores y botones. No cambia el pronóstico ni los ajustes guardados. -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,700;112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<style id="raventechs-base">
+@font-face{font-family:"RT Cifras";src:url("fuentes/rt-cifras.woff2") format("woff2");font-weight:100 900;font-stretch:62.5% 125%;font-display:swap;unicode-range:U+30-39}
+:root{
+  --rt-acc:#FF4D4D;--rt-on:#1A0405;--rt-acc-t:#FF6B6B;
+  --rt-bg:#12161D;--rt-surf:#1B212B;--rt-surf2:#252C38;--rt-line:#333C4A;--rt-text:#EDF0F5;--rt-mute:#9AA3B2;
+  color-scheme:dark;
+}
+[data-theme=light]{
+  --rt-acc:#D7262E;--rt-on:#FFFFFF;--rt-acc-t:#C21E25;
+  --rt-bg:#EEF1F5;--rt-surf:#FFFFFF;--rt-surf2:#E3E8EF;--rt-line:#C9D1DD;--rt-text:#141A23;--rt-mute:#566173;
+  color-scheme:light;
+}
+:root,[data-theme=light]{
+  --bg:var(--rt-bg);--panel:var(--rt-surf);--panel2:var(--rt-surf2);--txt:var(--rt-text);--mut:var(--rt-mute);--line:var(--rt-line);--acc:var(--rt-acc);
+  --rt-head:'Archivo','Atkinson Hyperlegible',system-ui,sans-serif;--rt-body:'RT Cifras','Atkinson Hyperlegible',system-ui,sans-serif;
+  --rt-edge:color-mix(in srgb,var(--rt-acc) 72%,#000);--rt-drop:color-mix(in srgb,var(--rt-acc) 55%,#000);
+}
+/* Letras */
+html,body{font-family:var(--rt-body)}
+button,input,select,textarea{font-family:inherit}
+.logo,h2,h3,h4,.fila .val,.fila .nom b,.dias button,.campo input,.btn{font-family:var(--rt-head);font-stretch:112%;letter-spacing:-.01em}
+.fila .val,.campo input{font-variant-numeric:tabular-nums}
+.logo{font-size:21px;letter-spacing:0}
+.logo b:not(.v){color:var(--rt-acc-t)}
+/* Botón principal: tecla */
+.btn:not(.sec),.dias button.on,.seg button[aria-pressed=true],.vctl button.on{
+  background:var(--rt-acc)!important;color:var(--rt-on)!important;border:1.5px solid var(--rt-edge)!important;
+  box-shadow:0 3px 0 var(--rt-drop);transition:transform .08s,box-shadow .08s}
+.dias button.on small{color:var(--rt-on)!important;opacity:.8}
+.btn:not(.sec):active,.dias button.on:active,.seg button[aria-pressed=true]:active{transform:translateY(2px);box-shadow:0 1px 0 var(--rt-drop)}
+/* Botón secundario */
+.btn.sec,.dias button:not(.on),.seg button:not([aria-pressed=true]),.ib{
+  background:var(--rt-surf)!important;color:var(--rt-text)!important;border:1px solid var(--rt-line)!important;
+  box-shadow:0 3px 0 var(--rt-line);transition:transform .08s,box-shadow .08s}
+.btn.sec:active,.dias button:not(.on):active,.seg button:not([aria-pressed=true]):active,.ib:active{transform:translateY(2px);box-shadow:0 1px 0 var(--rt-line)}
+.dias button,.seg button,.btn,.ib{border-radius:12px}
+/* Tarjetas planas */
+.fila,.sw,.chip{background:var(--rt-surf);border-color:var(--rt-line);box-shadow:none}
+.fila{border-radius:14px}
+.sw{background:var(--rt-surf2)}
+#map{border-radius:14px;border-color:var(--rt-line)}
+.hoja{background:var(--rt-surf)}
+.campo input{background:var(--rt-bg);border:1.5px solid var(--rt-line)}
+.campo input:focus{border-color:var(--rt-acc)}
+.leaflet-popup-content a{color:#C21E25}
+header{background:var(--rt-bg);border-bottom-color:var(--rt-line)}
+/* Sello */
+main::after{content:"Hecho por RavenTechs";display:flex;align-items:center;justify-content:center;gap:7px;margin:22px auto 4px;
+  font:600 13px/1 var(--rt-head);font-stretch:112%;color:var(--rt-mute);
+  background:no-repeat left center/18px 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23768194' d='M6 30 L18 14 Q24 7 32 10 L44 14 L33 18 Q36 26 30 33 L22 41 L20 33 L10 36 Z'/%3E%3C/svg%3E");
+  padding-left:22px;width:max-content}
+:focus-visible{outline:3px solid color-mix(in srgb,var(--rt-acc) 70%,transparent)!important;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
 </head>
 <body>
 <header>
@@ -243,7 +304,7 @@ if(t==='auto')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dar
 
 <script type="application/json" id="appConfig">
 {
- "version": "1.9.0",
+ "version": "1.9.1",
  "vueltaMapaSeg": 30,
  "diasAdelante": 2,
  "apiClima": "https://api.open-meteo.com/v1/forecast",
@@ -645,7 +706,7 @@ $('btnAct').addEventListener('click',actualizar);
 function aplicarTema(){
   var t=cfg.tema; if(t!=='light'&&t!=='dark')t=matchMedia('(prefers-color-scheme: light)').matches?'light':'dark';
   document.documentElement.dataset.theme=t;
-  var mt=document.querySelector('meta[name=theme-color]'); if(mt)mt.content=t==='light'?'#f2f5fb':'#0b1220';
+  var mt=document.querySelector('meta[name=theme-color]'); if(mt)mt.content=t==='light'?'#EEF1F5':'#12161D';
   Array.prototype.forEach.call(document.querySelectorAll('#temaCfg button'),function(b){b.setAttribute('aria-pressed',String(b.dataset.t===(cfg.tema==='light'||cfg.tema==='dark'?cfg.tema:'auto')))});
 }
 Array.prototype.forEach.call(document.querySelectorAll('#temaCfg button'),function(b){b.addEventListener('click',function(){cfg.tema=b.dataset.t;guardarCfg(cfg);aplicarTema()})});
