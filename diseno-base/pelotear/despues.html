@@ -1,0 +1,4151 @@
+<!--
+  ARCHIVO: index.html (PeloteAR)
+  VERSIÓN: v2.8
+  FECHA: 27/12/2026
+  CHANGELOG:
+  v2.8 — DISEÑO BASE RAVENTECHS en verde lima: Archivo + Atkinson, botones tecla, tarjetas planas, sello, claro/oscuro según el teléfono. Solo aspecto: no toca datos, reglas ni Firebase.
+  - v2.7 (14/11/2026): 'Últimos 7 días' real (reservas+ventas de los 6 días previos + hoy, por predio) y '% vs ayer' real; antes era hoy x 3,2 (estimado).
+  - v2.6 (14/11/2026): ESTÁNDAR SUCURSALES + PLUS. Los predios ahora se guardan (antes se perdían al recargar), se pueden nombrar, y cada predio tiene su propia caja, resumen, cierres y ventas de buffet. «Todos» pasa a ser el Plus «Panel del dueño» (candado + WhatsApp sin Plus; panel con total y detalle por predio con Plus; lo activa el admin con un botón). Módulo nuevo de Gastos (versión Full) con «Te queda» en Caja y en el resumen. Los módulos Buffet y Gastos se pueden apagar (versión Base) y se recuerdan al recargar. Datos existentes sin cambios: lo anterior queda como Predio 1.
+  PENDIENTE:
+  - Probar el Plus con una cuenta real
+-->
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta name="robots" content="noindex"><script>(function(){var t=new URLSearchParams(location.search).get('tema');if(!t)return;var D=t==='dark';var o=window.matchMedia;window.matchMedia=function(q){if(/prefers-color-scheme/.test(q))return {matches:/dark/.test(q)?D:!D,addEventListener:function(){},addListener:function(){}};return o.call(window,q);};})();</script>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Complejo Los Pinos</title>
+<meta name="theme-color" content="#12161D">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="PeloteAR">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" sizes="180x180" href="/icon-512-apple-180.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@300;400;500;600;700&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+
+:root {
+  --bg:       #0D0F14;
+  --surf1:    #161A24;
+  --surf2:    #1E2436;
+  --surf3:    #252D42;
+  --border:   rgba(255,255,255,0.07);
+  --border2:  rgba(255,255,255,0.12);
+  --green:    #00C27C;
+  --green-d:  rgba(0,194,124,0.12);
+  --amber:    #F5A623;
+  --amber-d:  rgba(245,166,35,0.12);
+  --red:      #EF4444;
+  --red-d:    rgba(239,68,68,0.12);
+  --gray:     #475569;
+  --gray-d:   rgba(71,85,105,0.2);
+  --blue:     #3B82F6;
+  --blue-d:   rgba(59,130,246,0.12);
+  --text:     #F1F5F9;
+  --text2:    #94A3B8;
+  --text3:    #475569;
+  --shadow:   0 4px 24px rgba(0,0,0,0.4);
+  --r:        14px;
+  --r-sm:     10px;
+  --nav-h:    72px;
+}
+
+html { height: 100%; }
+body {
+  font-family: 'DM Sans', sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100%;
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* ── TOPBAR ── */
+.topbar {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  height: 60px;
+  background: linear-gradient(180deg, #1c2030 0%, #161a24 100%);
+  border-bottom: 1px solid rgba(255,255,255,0.07);
+  display: flex;
+  align-items: center;
+  padding: 0 20px;
+  justify-content: space-between;
+  z-index: 100;
+  box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+}
+
+.topbar-brand {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.03em;
+}
+
+.topbar-brand span { color: var(--green); }
+
+.topbar-right {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.topbar-time {
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.avatar {
+  width: 34px; height: 34px;
+  background: linear-gradient(135deg, var(--green), #00875A);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  font-weight: 700;
+  color: #fff;
+  cursor: pointer;
+}
+
+/* ── MAIN ── */
+.main {
+  padding-top: 60px;
+  padding-bottom: var(--nav-h);
+  min-height: 100vh;
+}
+
+.page { display: none; }
+.page.active { display: block; }
+
+/* ── BOTTOM NAV ── */
+.bottom-nav {
+  position: fixed;
+  bottom: 0; left: 0; right: 0;
+  height: var(--nav-h);
+  background: linear-gradient(180deg, #161a24 0%, #111520 100%);
+  border-top: 1px solid var(--border);
+  border-top-color: rgba(255,255,255,0.08);
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 0 8px;
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 100;
+  box-shadow: 0 -8px 24px rgba(0,0,0,0.4);
+}
+
+.nav-btn {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 10px 0;
+  cursor: pointer;
+  border: none;
+  background: none;
+  border-radius: var(--r-sm);
+  transition: all 0.15s;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.nav-btn .nav-icon {
+  font-size: 22px;
+  line-height: 1;
+  transition: transform 0.15s;
+}
+
+.nav-btn .nav-label {
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--text3);
+  letter-spacing: 0.02em;
+}
+
+.nav-btn.active .nav-label { color: var(--green); }
+.nav-btn.active .nav-icon { transform: scale(1.15); }
+
+/* ── SECTION PADDING ── */
+.section { padding: 20px 16px; }
+.section-gap { margin-bottom: 20px; }
+
+/* ── PAGE HEADER ── */
+.page-head {
+  padding: 20px 16px 12px;
+}
+
+.page-title {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text);
+}
+
+.page-sub {
+  font-size: 13px;
+  color: var(--text2);
+  margin-top: 3px;
+}
+
+/* ── CARDS ── */
+.card {
+  background: linear-gradient(160deg, #1c2030 0%, #161a24 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.04) inset,
+    0 6px 20px rgba(0,0,0,0.35),
+    0 2px 6px rgba(0,0,0,0.15);
+}
+
+.card-body { padding: 16px; }
+
+.card-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.card-row:last-child { border-bottom: none; }
+
+/* ── STAT CARDS ── */
+.stats-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  padding: 0 16px;
+  margin-bottom: 16px;
+}
+
+.stat-card {
+  background: linear-gradient(160deg, #1c2030 0%, #161a24 100%);
+  border: 1px solid var(--border);
+  border-radius: var(--r);
+  padding: 16px;
+  position: relative;
+  overflow: hidden;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.04) inset,
+    0 6px 20px rgba(0,0,0,0.35),
+    0 2px 6px rgba(0,0,0,0.2);
+}
+
+.stat-card::after {
+  content: '';
+  position: absolute;
+  top: 0; left: 0; right: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+}
+
+.stat-card.g::after { background: var(--green); }
+.stat-card.a::after { background: var(--amber); }
+.stat-card.b::after { background: var(--blue); }
+.stat-card.r::after { background: var(--red); }
+
+.stat-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 8px;
+}
+
+.stat-value {
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--text);
+  line-height: 1;
+}
+
+.stat-delta {
+  font-size: 11px;
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.delta-up   { color: var(--green); }
+.delta-down { color: var(--red); }
+.delta-neu  { color: var(--text3); }
+
+/* ── CANCHA CARDS ── */
+.canchas-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  padding: 0 16px;
+}
+
+.cancha-card {
+  border-radius: var(--r);
+  padding: 16px;
+  cursor: pointer;
+  transition: transform 0.15s, box-shadow 0.15s;
+  position: relative;
+  overflow: hidden;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  border: 2px solid transparent;
+  active-scale: 0.97;
+}
+
+.cancha-card:active { transform: scale(0.96); }
+
+.cancha-card.libre {
+  background: linear-gradient(135deg, #0a2a1a, #0d3322);
+  border-color: rgba(0,194,124,0.35);
+  box-shadow:
+    0 1px 0 rgba(0,194,124,0.08) inset,
+    0 8px 24px rgba(0,0,0,0.4),
+    0 0 0 1px rgba(0,194,124,0.08),
+    0 4px 12px rgba(0,194,124,0.1);
+}
+
+.cancha-card.ocupada {
+  background: linear-gradient(135deg, #2a0a0a, #331010);
+  border-color: rgba(239,68,68,0.35);
+  box-shadow:
+    0 1px 0 rgba(239,68,68,0.08) inset,
+    0 8px 24px rgba(0,0,0,0.4),
+    0 4px 12px rgba(239,68,68,0.1);
+}
+
+.cancha-card.proxima {
+  background: linear-gradient(135deg, #2a1e0a, #332510);
+  border-color: rgba(245,166,35,0.35);
+  box-shadow:
+    0 1px 0 rgba(245,166,35,0.08) inset,
+    0 8px 24px rgba(0,0,0,0.4),
+    0 4px 12px rgba(245,166,35,0.1);
+}
+
+.cancha-card.fuera {
+  background: var(--surf2);
+  border-color: var(--border);
+  opacity: 0.6;
+  box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+}
+
+.cancha-status {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.status-dot {
+  width: 8px; height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.libre .status-dot    { background: var(--green); box-shadow: 0 0 8px var(--green); animation: pulse-g 2s infinite; }
+.ocupada .status-dot  { background: var(--red); }
+.proxima .status-dot  { background: var(--amber); animation: pulse-a 1.5s infinite; }
+.fuera .status-dot    { background: var(--text3); }
+
+@keyframes pulse-g {
+  0%,100% { box-shadow: 0 0 6px var(--green); }
+  50% { box-shadow: 0 0 14px var(--green); }
+}
+
+@keyframes pulse-a {
+  0%,100% { box-shadow: 0 0 6px var(--amber); }
+  50% { box-shadow: 0 0 14px var(--amber); }
+}
+
+.libre .cancha-status    { color: var(--green); }
+.ocupada .cancha-status  { color: var(--red); }
+.proxima .cancha-status  { color: var(--amber); }
+.fuera .cancha-status    { color: var(--text3); }
+
+.cancha-nombre {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  color: var(--text);
+  margin-top: 10px;
+}
+
+.cancha-deporte {
+  font-size: 11px;
+  color: var(--text2);
+  margin-top: 2px;
+}
+
+.cancha-info {
+  margin-top: 12px;
+}
+
+.cancha-hora {
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--text2);
+}
+
+.cancha-cliente {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cancha-precio {
+  font-size: 13px;
+  color: var(--text2);
+  margin-top: 2px;
+}
+
+/* ── BOTONES ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 14px 20px;
+  border-radius: var(--r-sm);
+  font-size: 15px;
+  font-weight: 600;
+  font-family: 'DM Sans', sans-serif;
+  cursor: pointer;
+  border: none;
+  transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+  -webkit-tap-highlight-color: transparent;
+  white-space: nowrap;
+  position: relative;
+}
+
+.btn:hover { transform: translateY(-2px); }
+.btn:active { transform: translateY(1px) scale(0.97); }
+
+.btn-primary {
+  background: linear-gradient(180deg, #00d688 0%, #00b872 100%);
+  color: #fff;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.15) inset,
+    0 6px 20px rgba(0,194,124,0.45),
+    0 2px 6px rgba(0,194,124,0.3);
+  width: 100%;
+}
+
+.btn-primary:hover {
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.15) inset,
+    0 10px 28px rgba(0,194,124,0.5),
+    0 4px 10px rgba(0,194,124,0.35);
+}
+
+.btn-primary:active {
+  background: linear-gradient(180deg, #00b872 0%, #00a060 100%);
+  box-shadow: 0 2px 8px rgba(0,194,124,0.3);
+}
+
+.btn-secondary {
+  background: linear-gradient(180deg, #2a3049 0%, #1e2436 100%);
+  color: var(--text);
+  border: 1px solid rgba(255,255,255,0.1);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.06) inset,
+    0 4px 14px rgba(0,0,0,0.35),
+    0 2px 4px rgba(0,0,0,0.2);
+  width: 100%;
+}
+
+.btn-secondary:hover {
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.08) inset,
+    0 8px 20px rgba(0,0,0,0.4),
+    0 3px 6px rgba(0,0,0,0.25);
+  border-color: rgba(255,255,255,0.15);
+}
+
+.btn-danger {
+  background: linear-gradient(180deg, rgba(239,68,68,0.18) 0%, rgba(239,68,68,0.1) 100%);
+  color: var(--red);
+  border: 1px solid rgba(239,68,68,0.25);
+  box-shadow:
+    0 4px 14px rgba(239,68,68,0.15),
+    0 2px 4px rgba(0,0,0,0.2);
+  width: 100%;
+}
+
+.btn-danger:hover {
+  box-shadow:
+    0 8px 20px rgba(239,68,68,0.25),
+    0 3px 6px rgba(0,0,0,0.2);
+}
+
+.btn-wa {
+  background: linear-gradient(180deg, #2edb6f 0%, #20c05a 100%);
+  color: #fff;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.15) inset,
+    0 6px 20px rgba(37,211,102,0.45),
+    0 2px 6px rgba(37,211,102,0.3);
+  width: 100%;
+}
+
+.btn-wa:hover {
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.15) inset,
+    0 10px 28px rgba(37,211,102,0.5),
+    0 4px 10px rgba(37,211,102,0.35);
+}
+
+.btn-sm {
+  padding: 8px 14px;
+  font-size: 13px;
+  width: auto;
+}
+
+.btn-row {
+  display: flex;
+  gap: 10px;
+  padding: 0 16px;
+}
+
+.btn-row .btn { flex: 1; }
+
+/* ── FAB ── */
+.fab {
+  position: fixed;
+  bottom: calc(var(--nav-h) + 16px);
+  right: 16px;
+  width: 56px; height: 56px;
+  background: linear-gradient(180deg, #00d688 0%, #00b070 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 24px;
+  cursor: pointer;
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.2) inset,
+    0 8px 24px rgba(0,194,124,0.5),
+    0 4px 10px rgba(0,194,124,0.35),
+    0 2px 4px rgba(0,0,0,0.3);
+  z-index: 90;
+  border: none;
+  transition: all 0.18s cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.fab:hover {
+  transform: translateY(-3px) scale(1.05);
+  box-shadow:
+    0 1px 0 rgba(255,255,255,0.2) inset,
+    0 14px 32px rgba(0,194,124,0.6),
+    0 6px 14px rgba(0,194,124,0.4);
+}
+
+.fab:active { transform: scale(0.9); box-shadow: 0 4px 12px rgba(0,194,124,0.3); }
+
+/* ── TAGS ── */
+.tag {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 20px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.tag-green  { background: var(--green-d); color: var(--green); border: 1px solid rgba(0,194,124,0.2); }
+.tag-amber  { background: var(--amber-d); color: var(--amber); border: 1px solid rgba(245,166,35,0.2); }
+.tag-red    { background: var(--red-d);   color: var(--red);   border: 1px solid rgba(239,68,68,0.2); }
+.tag-gray   { background: var(--gray-d);  color: var(--text2); border: 1px solid var(--border); }
+.tag-blue   { background: var(--blue-d);  color: var(--blue);  border: 1px solid rgba(59,130,246,0.2); }
+
+/* ── FORMS ── */
+.form-group { margin-bottom: 16px; }
+
+.form-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text2);
+  margin-bottom: 7px;
+  display: block;
+  letter-spacing: 0.02em;
+}
+
+.form-input, .form-select {
+  width: 100%;
+  background: var(--surf2);
+  border: 1px solid var(--border2);
+  border-radius: var(--r-sm);
+  padding: 13px 14px;
+  color: var(--text);
+  font-size: 15px;
+  font-family: 'DM Sans', sans-serif;
+  outline: none;
+  transition: border-color 0.15s;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+.form-input:focus, .form-select:focus { border-color: var(--green); }
+.form-input::placeholder { color: var(--text3); }
+
+/* ── MODAL ── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(6px);
+  z-index: 200;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.modal-overlay.open { display: flex; }
+
+.modal {
+  background: linear-gradient(160deg, #1e2438 0%, #161a24 100%);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-bottom: none;
+  border-radius: 24px 24px 0 0;
+  padding: 24px 20px;
+  padding-bottom: calc(24px + env(safe-area-inset-bottom));
+  width: 100%;
+  max-height: 90vh;
+  overflow-y: auto;
+  animation: slideUp 0.25s ease;
+  box-shadow: 0 -12px 40px rgba(0,0,0,0.5);
+}
+
+@keyframes slideUp {
+  from { transform: translateY(100%); opacity: 0; }
+  to { transform: translateY(0); opacity: 1; }
+}
+
+.modal-handle {
+  width: 40px; height: 4px;
+  background: var(--surf3);
+  border-radius: 2px;
+  margin: 0 auto 20px;
+}
+
+.modal-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  color: var(--text);
+  margin-bottom: 4px;
+}
+
+.modal-sub {
+  font-size: 13px;
+  color: var(--text2);
+  margin-bottom: 24px;
+}
+
+/* ── PAGO GRID ── */
+.pago-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+
+.pago-btn {
+  background: var(--surf2);
+  border: 2px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 14px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+  font-family: 'DM Sans', sans-serif;
+}
+
+.pago-btn.active {
+  border-color: var(--green);
+  background: var(--green-d);
+}
+
+.pago-icon { font-size: 22px; margin-bottom: 4px; }
+.pago-label { font-size: 12px; font-weight: 600; color: var(--text2); }
+.pago-btn.active .pago-label { color: var(--green); }
+
+/* ── RESERVA LIST ── */
+.reserva-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+  transition: background 0.1s;
+}
+
+.reserva-item:active { background: var(--surf2); }
+.reserva-item:last-child { border-bottom: none; }
+
+.reserva-hora {
+  font-family: 'DM Mono', monospace;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--green);
+  min-width: 48px;
+}
+
+.reserva-info { flex: 1; }
+.reserva-nombre { font-size: 15px; font-weight: 600; color: var(--text); }
+.reserva-detalle { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+.reserva-precio {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  text-align: right;
+}
+
+.reserva-pago {
+  font-size: 11px;
+  color: var(--text3);
+  text-align: right;
+  margin-top: 2px;
+}
+
+/* ── BUFFET ── */
+.producto-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+}
+
+.producto-item:last-child { border-bottom: none; }
+
+.producto-emoji {
+  width: 42px; height: 42px;
+  background: var(--surf2);
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.producto-info { flex: 1; }
+.producto-nombre { font-size: 15px; font-weight: 600; color: var(--text); }
+.producto-stock { font-size: 12px; color: var(--text2); margin-top: 2px; }
+.producto-stock.low { color: var(--amber); }
+
+.producto-precio {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--text);
+}
+
+.qty-control {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.qty-btn {
+  width: 34px; height: 34px;
+  background: var(--surf2);
+  border: 1px solid var(--border2);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  cursor: pointer;
+  color: var(--text);
+  font-family: 'DM Sans', sans-serif;
+  transition: all 0.1s;
+}
+
+.qty-btn:active { background: var(--surf3); transform: scale(0.9); }
+.qty-num { font-size: 16px; font-weight: 700; min-width: 20px; text-align: center; }
+
+/* ── CAJA ── */
+.caja-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.caja-item:last-child { border-bottom: none; }
+.caja-label { font-size: 14px; color: var(--text2); }
+.caja-val { font-size: 16px; font-weight: 700; color: var(--text); font-family: 'DM Mono', monospace; }
+.caja-val.green { color: var(--green); }
+
+/* ── SWITCH ── */
+.switch-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.switch-row:last-child { border-bottom: none; }
+.switch-info .sw-name { font-size: 14px; font-weight: 500; color: var(--text); }
+.switch-info .sw-desc { font-size: 12px; color: var(--text3); margin-top: 2px; }
+
+.toggle {
+  position: relative;
+  width: 44px; height: 26px;
+  flex-shrink: 0;
+}
+
+.toggle input { opacity: 0; width: 0; height: 0; }
+
+.toggle-slider {
+  position: absolute;
+  inset: 0;
+  background: var(--surf3);
+  border-radius: 26px;
+  cursor: pointer;
+  transition: 0.2s;
+  border: 1px solid var(--border2);
+}
+
+.toggle-slider::before {
+  content: '';
+  position: absolute;
+  width: 18px; height: 18px;
+  left: 3px; top: 3px;
+  background: var(--text3);
+  border-radius: 50%;
+  transition: 0.2s;
+}
+
+.toggle input:checked + .toggle-slider { background: var(--green); border-color: var(--green); }
+.toggle input:checked + .toggle-slider::before { transform: translateX(18px); background: #fff; }
+
+/* ── EMPTY STATE ── */
+.empty {
+  text-align: center;
+  padding: 48px 24px;
+}
+
+.empty-icon { font-size: 48px; margin-bottom: 12px; }
+.empty-title { font-size: 17px; font-weight: 600; color: var(--text2); margin-bottom: 6px; }
+.empty-sub { font-size: 13px; color: var(--text3); line-height: 1.5; }
+
+/* ── DIVIDER ── */
+.divider {
+  height: 1px;
+  background: var(--border);
+  margin: 4px 0;
+}
+
+.section-title {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--text3);
+  padding: 0 16px;
+  margin-bottom: 10px;
+}
+
+/* ── CANCHA ACTION SHEET ── */
+.action-list { display: flex; flex-direction: column; gap: 8px; margin-top: 16px; }
+
+.action-item {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px;
+  background: var(--surf2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  transition: background 0.15s;
+}
+
+.action-item:active { background: var(--surf3); }
+
+.action-icon {
+  width: 40px; height: 40px;
+  border-radius: var(--r-sm);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.action-icon.green { background: var(--green-d); }
+.action-icon.amber { background: var(--amber-d); }
+.action-icon.red   { background: var(--red-d); }
+.action-icon.blue  { background: var(--blue-d); }
+.action-icon.gray  { background: var(--gray-d); }
+
+.action-text .a-title { font-size: 15px; font-weight: 600; color: var(--text); }
+.action-text .a-sub   { font-size: 12px; color: var(--text2); margin-top: 2px; }
+
+/* ── SCROLL ── */
+::-webkit-scrollbar { width: 0; }
+
+/* ── TOAST ── */
+.toast {
+  position: fixed;
+  bottom: calc(var(--nav-h) + 16px);
+  left: 16px; right: 16px;
+  background: var(--surf2);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  padding: 14px 16px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--text);
+  box-shadow: var(--shadow);
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  transform: translateY(100px);
+  opacity: 0;
+  transition: all 0.25s ease;
+}
+
+.toast.show { transform: translateY(0); opacity: 1; }
+.toast.green { border-color: rgba(0,194,124,0.3); }
+.toast.green::before { content: '✅'; }
+
+/* ── LOGIN ── */
+.login-screen {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 40px 24px;
+  background: var(--bg);
+}
+
+.login-logo {
+  font-size: 56px;
+  margin-bottom: 12px;
+}
+
+.login-title {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.04em;
+  color: var(--text);
+  text-align: center;
+  margin-bottom: 4px;
+}
+
+.login-sub {
+  font-size: 14px;
+  color: var(--text2);
+  text-align: center;
+  margin-bottom: 40px;
+}
+
+.login-form {
+  width: 100%;
+  max-width: 340px;
+}
+
+/* ── CONFIG MENU ── */
+.config-section {
+  padding: 0 16px;
+  margin-bottom: 24px;
+}
+
+.config-title {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--text3);
+  margin-bottom: 10px;
+}
+
+/* ── MODAL EDITAR PRODUCTO ── */
+.edit-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+/* ── PANEL OPERADOR OCULTO ── */
+.panel-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  background: rgba(0,194,124,0.1);
+  border: 1px solid rgba(0,194,124,0.25);
+  border-radius: 20px;
+  padding: 4px 12px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--green);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+
+.predios-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.predio-pkg {
+  background: var(--surf2);
+  border: 2px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 14px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.predio-pkg.active {
+  border-color: var(--green);
+  background: var(--green-d);
+}
+
+.predio-pkg .pkg-num {
+  font-size: 28px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.04em;
+}
+
+.predio-pkg.active .pkg-num { color: var(--green); }
+.predio-pkg .pkg-label { font-size: 11px; color: var(--text3); margin-top: 4px; font-weight: 500; }
+.predio-pkg.active .pkg-label { color: var(--green); }
+.predio-pkg .pkg-precio { font-size: 13px; color: var(--text2); margin-top: 6px; font-weight: 600; }
+
+/* ── LOGIN GOOGLE ── */
+.btn-google {
+  background: #fff;
+  color: #1f1f1f;
+  border: 1px solid #e0e0e0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  padding: 13px 20px;
+  border-radius: var(--r-sm);
+  font-size: 15px;
+  font-weight: 600;
+  font-family: "DM Sans", sans-serif;
+  cursor: pointer;
+  transition: all 0.15s;
+  margin-bottom: 12px;
+}
+
+.btn-google:active { background: #f5f5f5; transform: scale(0.97); }
+
+.google-icon {
+  width: 20px; height: 20px;
+  background: linear-gradient(135deg, #4285F4 0%, #34A853 33%, #FBBC05 66%, #EA4335 100%);
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: white;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.login-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 16px 0;
+  color: var(--text3);
+  font-size: 12px;
+}
+
+.login-divider::before,
+.login-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border2);
+}
+
+/* ── PIN TECLADO ── */
+.pin-display {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+  margin: 20px 0;
+}
+
+.pin-dot {
+  width: 14px; height: 14px;
+  border-radius: 50%;
+  background: var(--surf3);
+  border: 2px solid var(--border2);
+  transition: all 0.15s;
+}
+
+.pin-dot.filled {
+  background: var(--green);
+  border-color: var(--green);
+  box-shadow: 0 0 8px rgba(0,194,124,0.5);
+}
+
+.pin-dot.error {
+  background: var(--red);
+  border-color: var(--red);
+  animation: shake 0.3s ease;
+}
+
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  25% { transform: translateX(-6px); }
+  75% { transform: translateX(6px); }
+}
+
+.pin-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 10px;
+  max-width: 280px;
+  margin: 0 auto;
+}
+
+.pin-key {
+  background: var(--surf2);
+  border: 1px solid var(--border2);
+  border-radius: var(--r);
+  padding: 18px 10px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.1s;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text);
+  font-family: "DM Sans", sans-serif;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pin-key:active { background: var(--surf3); transform: scale(0.93); }
+.pin-key.del { font-size: 18px; color: var(--text2); }
+.pin-key.zero { grid-column: 2; }
+
+/* ── CANCHAS PAQUETES ── */
+.canchas-pkg-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.canchas-pkg {
+  background: var(--surf2);
+  border: 2px solid var(--border);
+  border-radius: var(--r-sm);
+  padding: 12px 6px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+
+.canchas-pkg.active {
+  border-color: var(--green);
+  background: var(--green-d);
+}
+
+.canchas-pkg .cp-num {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--text);
+  letter-spacing: -0.03em;
+  line-height: 1;
+}
+
+.canchas-pkg.active .cp-num { color: var(--green); }
+.canchas-pkg .cp-label { font-size: 10px; color: var(--text3); margin-top: 4px; font-weight: 500; }
+.canchas-pkg.active .cp-label { color: var(--green); }
+.canchas-pkg .cp-precio { font-size: 11px; color: var(--text2); margin-top: 5px; font-weight: 600; }
+
+/* ── SELECTOR DE PREDIOS ── */
+.predio-selector {
+  display: flex;
+  gap: 8px;
+  padding: 0 16px 16px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+.predio-selector::-webkit-scrollbar { display: none; }
+
+.predio-tab {
+  flex-shrink: 0;
+  padding: 8px 16px;
+  border-radius: 20px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  border: 1px solid var(--border2);
+  background: var(--surf2);
+  color: var(--text2);
+  transition: all 0.15s;
+  white-space: nowrap;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.predio-tab.active {
+  background: var(--green-d);
+  border-color: rgba(0,194,124,0.3);
+  color: var(--green);
+}
+
+.predio-tab.todos {
+  background: var(--blue-d);
+  border-color: rgba(59,130,246,0.3);
+  color: var(--blue-l, #60a5fa);
+}
+
+/* ── CIERRE DE CAJA ── */
+.cierre-btn {
+  position: relative;
+  background: linear-gradient(135deg, #1a0a0a, #2a1010);
+  border: 2px solid rgba(239,68,68,0.4);
+  border-radius: var(--r);
+  padding: 20px;
+  cursor: pointer;
+  width: 100%;
+  text-align: center;
+  transition: all 0.2s;
+  -webkit-tap-highlight-color: transparent;
+  overflow: hidden;
+}
+
+.cierre-btn::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at center, rgba(239,68,68,0.08), transparent 70%);
+}
+
+.cierre-btn:active { transform: scale(0.97); }
+
+.cierre-btn-icon {
+  font-size: 36px;
+  margin-bottom: 8px;
+  display: block;
+}
+
+.cierre-btn-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--red);
+  letter-spacing: -0.02em;
+  margin-bottom: 4px;
+}
+
+.cierre-btn-sub {
+  font-size: 12px;
+  color: var(--text3);
+}
+
+.historial-item {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.historial-item:last-child { border-bottom: none; }
+
+.historial-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.historial-hora {
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: var(--green);
+  font-weight: 500;
+}
+
+.historial-tipo {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.historial-row {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  color: var(--text2);
+  padding: 2px 0;
+}
+
+.historial-row strong { color: var(--text); font-weight: 600; }
+
+.confirm-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.85);
+  backdrop-filter: blur(8px);
+  z-index: 500;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.confirm-overlay.open { display: flex; }
+
+.confirm-box {
+  background: var(--surf1);
+  border: 1px solid rgba(239,68,68,0.3);
+  border-radius: 20px;
+  padding: 28px 24px;
+  width: 100%;
+  max-width: 340px;
+  text-align: center;
+  animation: modalIn 0.2s ease;
+}
+
+.confirm-icon { font-size: 48px; margin-bottom: 12px; display: block; }
+.confirm-title { font-size: 20px; font-weight: 700; letter-spacing: -0.03em; margin-bottom: 6px; }
+.confirm-sub { font-size: 13px; color: var(--text2); line-height: 1.5; margin-bottom: 24px; }
+.confirm-actions { display: flex; gap: 10px; }
+
+/* ── RESUMEN WHATSAPP ── */
+.resumen-preview {
+  background: #0B1014;
+  border: 1px solid rgba(37,211,102,0.2);
+  border-radius: var(--r);
+  padding: 16px;
+  font-family: 'DM Mono', monospace;
+  font-size: 13px;
+  color: #d1fae5;
+  line-height: 1.8;
+  margin-bottom: 16px;
+  white-space: pre-wrap;
+}
+
+/* Dark mode toggle */
+body.light-mode {
+  --bg:     #f8fafc;
+  --surf1:  #ffffff;
+  --surf2:  #f1f5f9;
+  --surf3:  #e2e8f0;
+  --border: rgba(0,0,0,0.08);
+  --border2:rgba(0,0,0,0.12);
+  --text:   #0f172a;
+  --text2:  #475569;
+  --text3:  #94a3b8;
+}
+
+  /* Tus primeros pasos (solo durante la prueba gratis) */
+  .rt-chk{background:var(--surf1);border:2px solid #2563eb;border-radius:16px;padding:12px 14px;margin:0 16px 12px;box-shadow:0 4px 16px rgba(37,99,235,.30)}
+  .rt-chk .tt{display:flex;justify-content:space-between;align-items:center;font-weight:800;font-size:0.95rem;margin-bottom:6px;color:var(--text)}
+  .rt-chk .tt button{background:none;border:none;color:var(--text2);font-size:12px;text-decoration:underline;cursor:pointer;padding:4px}
+  .rt-chk .barra{height:6px;border-radius:99px;background:rgba(128,128,128,.25);margin:2px 0 8px;overflow:hidden}
+  .rt-chk .barra i{display:block;height:100%;background:#27ae60;border-radius:99px;transition:width .3s}
+  .rt-chk .paso{display:flex;align-items:center;gap:10px;width:100%;text-align:left;background:none;border:none;border-top:1px solid var(--border);padding:10px 2px;font-size:0.9rem;color:var(--text);cursor:pointer;font-family:inherit}
+  .rt-chk .paso .ck{flex-shrink:0;width:24px;height:24px;border-radius:50%;border:2px solid #9aa4b2;display:flex;align-items:center;justify-content:center;font-size:14px;color:#fff}
+  .rt-chk .paso.ok{opacity:.65;text-decoration:line-through;cursor:default}
+  .rt-chk .paso.ok .ck{background:#27ae60;border-color:#27ae60}
+</style>
+
+<!-- Firebase carga al final del body -->
+<script>
+// RavenTechs PWA Banner v1.1 — en el HEAD para capturar beforeinstallprompt temprano
+var __rtPWA = (function() {
+  var deferred = null;
+  window.addEventListener('beforeinstallprompt', function(e) {
+    e.preventDefault();
+    deferred = e;
+    if (!localStorage.getItem('pwa_installed') && !localStorage.getItem('pwa_rechazado')) {
+      setTimeout(function() {
+        var b = document.getElementById('bannerPWA');
+        if (b) b.style.display = 'flex';
+      }, 2000);
+    }
+  });
+  window.addEventListener('appinstalled', function() {
+    localStorage.setItem('pwa_installed', '1');
+    var b = document.getElementById('bannerPWA');
+    if (b) b.style.display = 'none';
+  });
+  return {
+    instalar: function() {
+      if (!deferred) return;
+      document.getElementById('bannerPWA').style.display = 'none';
+      deferred.prompt();
+      deferred.userChoice.then(function(c) {
+        if (c.outcome === 'accepted') localStorage.setItem('pwa_installed', '1');
+        deferred = null;
+      });
+    },
+    rechazar: function() {
+      document.getElementById('bannerPWA').style.display = 'none';
+      localStorage.setItem('pwa_rechazado', '1');
+    }
+  };
+})();
+</script>
+<script id="rt-pwa-v2">
+/* RavenTechs · Cartel "Instalar la app" v2 — Android/Chrome (botón Instalar) + iPhone/Safari (instrucciones). Se oculta si la app ya está instalada. */
+(function(){
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  var standalone=(window.matchMedia&&matchMedia('(display-mode: standalone)').matches)||window.navigator.standalone===true;
+  if(standalone)return;
+  var DIAS=7*864e5, deferred=null, ua=navigator.userAgent||'';
+  var esIOS=/iPhone|iPad|iPod/i.test(ua)||(/Macintosh/i.test(ua)&&navigator.maxTouchPoints>1);
+  function descartado(){var t=parseInt(ls('rt_pwa_no')||'0',10);return t&&(Date.now()-t)<DIAS;}
+  function nombre(){var m=document.querySelector('meta[name="apple-mobile-web-app-title"]');return (m&&m.content)||document.title||'la app';}
+  function color(){var m=document.querySelector('meta[name="theme-color"]');var c=m&&m.content;return (c&&/^#[0-9a-f]{6}$/i.test(c)&&parseInt(c.slice(1,3),16)+parseInt(c.slice(3,5),16)+parseInt(c.slice(5,7),16)<600)?c:'#0f1e3d';}
+  function offBottom(){var off=0;try{var els=document.body?document.body.querySelectorAll('*'):[];for(var k=0;k<els.length&&k<4000;k++){var e=els[k];if(e.id==='rt-pwa-banner')continue;var cs=getComputedStyle(e);if(cs.position!=='fixed'||cs.display==='none'||cs.visibility==='hidden')continue;var r=e.getBoundingClientRect();if(r.height>30&&r.height<160&&r.width>=innerWidth*0.8&&Math.abs(innerHeight-r.bottom)<2)off=Math.max(off,r.height);}}catch(x){}return off;}
+  function quitar(){var b=document.getElementById('rt-pwa-banner');if(b)b.remove();}
+  function mostrar(modo){
+    if(document.getElementById('rt-pwa-banner')||descartado())return;
+    var old=document.getElementById('bannerPWA');if(old)old.style.setProperty('display','none','important');
+    var b=document.createElement('div');b.id='rt-pwa-banner';b.setAttribute('role','dialog');
+    b.style.cssText='position:fixed;left:10px;right:10px;bottom:calc(12px + env(safe-area-inset-bottom,0px));z-index:2147483000;background:'+color()+';color:#fff;border:1px solid rgba(255,255,255,.18);border-radius:14px;padding:12px 14px;display:flex;align-items:center;gap:10px;box-shadow:0 6px 24px rgba(0,0,0,.4);font:14px/1.35 system-ui,-apple-system,Segoe UI,Roboto,sans-serif';
+    b.style.bottom='calc('+(offBottom()+12)+'px + env(safe-area-inset-bottom,0px))';
+    var t=document.createElement('span');t.style.flex='1';
+    if(modo==='ios'){t.innerHTML='📲 Para instalar <b></b>: tocá <b>Compartir</b> <span style="font-size:17px">⬆️</span> y elegí <b>«Agregar a inicio»</b>.';t.getElementsByTagName('b')[0].textContent=nombre();}
+    else{t.innerHTML='📲 <b>Instalá '+nombre().replace(/[<>&]/g,'')+'</b> en tu teléfono para abrirla como una app.';}
+    b.appendChild(t);
+    if(modo!=='ios'){var i=document.createElement('button');i.type='button';i.textContent='Instalar';i.style.cssText='background:#f0b84a;color:#10203d;border:0;border-radius:10px;padding:9px 14px;font-weight:800;font-size:14px;cursor:pointer';
+      i.onclick=function(){if(!deferred)return;quitar();deferred.prompt();deferred.userChoice.then(function(){deferred=null;}).catch(function(){});};b.appendChild(i);}
+    var x=document.createElement('button');x.type='button';x.setAttribute('aria-label','Cerrar');x.textContent='✕';x.style.cssText='background:none;border:0;color:#fff;font-size:20px;line-height:1;cursor:pointer;padding:4px 6px';
+    x.onclick=function(){ls('rt_pwa_no',String(Date.now()));quitar();};b.appendChild(x);
+    (document.body||document.documentElement).appendChild(b);
+  }
+  window.addEventListener('beforeinstallprompt',function(e){e.preventDefault();deferred=e;setTimeout(function(){if(deferred)mostrar('android');},2000);});
+  window.addEventListener('appinstalled',function(){deferred=null;quitar();ls('rt_pwa_no',String(Date.now()+365*864e5-DIAS));});
+  if(esIOS){window.addEventListener('load',function(){setTimeout(function(){mostrar('ios');},3500);});}
+  window.__rtPWA2={mostrar:mostrar};
+})();
+</script>
+<script id="rt-login-v1">
+/* RavenTechs · Login v1 — (A) «Continuar con Google» arriba y email como segunda opción; (B) recuerda la cuenta Google para no volver a elegirla (login_hint). No toca datos. */
+(function(){
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  /* B — recordar la cuenta Google: se lee del usuario que Firebase ya guardó en el teléfono */
+  function capturar(){
+    try{
+      if(!indexedDB||!indexedDB.databases)return;
+      indexedDB.databases().then(function(l){
+        if(!l.some(function(d){return d.name==='firebaseLocalStorageDb';}))return;
+        var r=indexedDB.open('firebaseLocalStorageDb');
+        r.onsuccess=function(){var db=r.result;try{
+          if(!db.objectStoreNames.contains('firebaseLocalStorage')){db.close();return;}
+          var q=db.transaction('firebaseLocalStorage','readonly').objectStore('firebaseLocalStorage').getAll();
+          q.onsuccess=function(){var adm=false;(q.result||[]).forEach(function(it){var u=it&&it.value;
+            if(u&&u.email&&!u.isAnonymous&&(u.providerData||[]).some(function(p){return p.providerId==='google.com';}))ls('rt_google_email',u.email);
+            if(u&&u.email&&String(u.email).toLowerCase()==='rgaraventa@gmail.com'&&u.emailVerified===true)adm=true;});
+            try{if(adm)localStorage.setItem('rt_admin','1');else localStorage.removeItem('rt_admin');}catch(e){}
+            db.close();};
+        }catch(e){try{db.close();}catch(x){}}};
+      }).catch(function(){});
+    }catch(e){}
+  }
+  capturar();setInterval(capturar,8000);document.addEventListener('visibilitychange',capturar);
+  window.addEventListener('focus',capturar);
+  /* Puerta del panel interno: solo la cuenta admin (la seguridad real la dan las reglas de Firestore) */
+  window.rtIsAdmin=function(){capturar();return ls('rt_admin')==='1';};
+  window.rtHasHint=function(){return !!ls('rt_google_email');};
+  window.rtProv=function(p){var e=ls('rt_google_email');try{if(e&&p&&p.setCustomParameters)p.setCustomParameters({login_hint:e});}catch(x){}return p;};
+  /* A — Google primero */
+  var OR=/^(o|ó|or|—|-|–|o ingresá con|o ingresa con)$/i;
+  function visible(e){return !!(e&&(e.offsetWidth||e.offsetHeight||e.getClientRects().length));}
+  function ordenar(){
+    var bs=[].slice.call(document.querySelectorAll('button'));
+    bs.forEach(function(g){
+      if(g.getAttribute('data-rt-login'))return;
+      var tx=(g.textContent||'').trim();
+      var esG=/google/i.test(g.id||'')||/google/i.test(typeof g.className==='string'?g.className:'')||(/google/i.test(tx)&&tx.length<60);
+      if(!esG)return;
+      var a=g.parentElement,F=null;
+      while(a&&a!==document.body){
+        var inp=a.querySelector('input[type=email],input[type=password],input[type=text],input:not([type])');
+        if(inp&&!g.contains(inp)){
+          var c=a.firstElementChild;F=null;
+          while(c){if(c.contains(inp)){F=c;break;}c=c.nextElementSibling;}
+          var G=g;while(G&&G.parentElement!==a)G=G.parentElement;
+          if(F&&G&&F!==G&&(F.compareDocumentPosition(G)&Node.DOCUMENT_POSITION_FOLLOWING)){
+            g.setAttribute('data-rt-login','1');
+            var prev=G.previousElementSibling;
+            if(prev&&prev!==F&&OR.test((prev.textContent||'').trim())&&!prev.querySelector('input,button'))prev.style.display='none';
+            G.style.marginBottom='10px';G.style.width='100%';
+            a.insertBefore(G,F);
+            var d=document.createElement('div');d.className='rt-or';
+            d.style.cssText='display:flex;align-items:center;gap:8px;margin:6px 0 12px;font-size:12px;opacity:.7;text-align:center';
+            d.innerHTML='<span style="flex:1;height:1px;background:currentColor;opacity:.35"></span>o con tu email<span style="flex:1;height:1px;background:currentColor;opacity:.35"></span>';
+            a.insertBefore(d,F);
+            return;
+          }
+          if(F)return;
+        }
+        a=a.parentElement;
+      }
+    });
+  }
+  function iniciar(){ordenar();try{var mo=new MutationObserver(function(){ordenar();});mo.observe(document.documentElement,{childList:true,subtree:true});setTimeout(function(){mo.disconnect();},20000);}catch(e){}}
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',iniciar);else iniciar();
+})();
+</script>
+<!-- ══ DISEÑO BASE RAVENTECHS (27/12/2026) · solo aspecto ══ -->
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@112,600;112,700;112,800&family=Atkinson+Hyperlegible:wght@400;700&display=swap" rel="stylesheet">
+<script>
+/* Tema: claro/oscuro sigue al teléfono; si la persona toca el botón de Tema, se recuerda su elección. Solo guarda la preferencia de tema. */
+(function(){
+  var K='pelotear-tema',F='rt-tema-a-mano',mq=window.matchMedia?matchMedia('(prefers-color-scheme: dark)'):null;
+  function ls(k,v){try{if(v===undefined)return localStorage.getItem(k);localStorage.setItem(k,v);}catch(e){return null;}}
+  function meta(t){var c=t==='dark'?'#12161D':'#EEF1F5',m=document.querySelectorAll('meta[name="theme-color"]');for(var i=0;i<m.length;i++)m[i].setAttribute('content',c);}
+  function quiere(){return ls(F)==='mano'?(ls(K)||'dark'):(mq&&!mq.matches?'light':'dark');}
+  function aplicar(t){document.documentElement.setAttribute('data-rt-tema',t);if(document.body)document.body.classList.toggle('light-mode',t==='light');meta(t);}
+  aplicar(quiere());
+  document.addEventListener('DOMContentLoaded',function(){aplicar(quiere());});
+  document.addEventListener('click',function(e){var b=e.target&&e.target.closest&&e.target.closest('button[onclick*="light-mode"]');if(!b)return;setTimeout(function(){var t=document.body.classList.contains('light-mode')?'light':'dark';ls(F,'mano');ls(K,t);document.documentElement.setAttribute('data-rt-tema',t);meta(t);},0);},true);
+  function cambio(){if(ls(F)==='mano')return;aplicar(mq.matches?'dark':'light');}
+  if(mq){if(mq.addEventListener)mq.addEventListener('change',cambio);else if(mq.addListener)mq.addListener(cambio);}
+})();
+</script>
+<style id="raventechs-base">
+@font-face{font-family:"RT Cifras";src:url("fuentes/rt-cifras.woff2") format("woff2");font-display:swap;unicode-range:U+0030-0039,U+002C,U+002E,U+0024,U+0025,U+003A}
+body{
+  --acc:#A6D93A;--on-acc:#1A2600;--acc-d:rgba(166,217,58,.14);
+  --bg:#12161D;--surf1:#1B212B;--surf2:#252C38;--surf3:#333C4A;--border:#333C4A;--border2:#3E4858;
+  --text:#EDF0F5;--text2:#9AA3B2;--text3:#7A8494;--shadow:none;
+  --rt-titulo:"Archivo","Atkinson Hyperlegible",system-ui,sans-serif;--rt-cifras:"RT Cifras","Archivo",system-ui,sans-serif;
+}
+body.light-mode{
+  --acc:#4F7A0A;--on-acc:#FFFFFF;--acc-d:rgba(79,122,10,.12);
+  --bg:#EEF1F5;--surf1:#FFFFFF;--surf2:#E3E8EF;--surf3:#C9D1DD;--border:#C9D1DD;--border2:#B7C1CF;
+  --text:#141A23;--text2:#566173;--text3:#6B7586;--green:#1E8550;--green-d:rgba(30,133,80,.12);
+  --red:#C0392B;--amber:#A8650A;--blue:#2A5BDB;
+}
+body,input,button,select,textarea,.btn,.btn-google,.form-input,.form-select{font-family:"Atkinson Hyperlegible",system-ui,sans-serif!important}
+.login-title,.page-title,.modal-title,.topbar-brand,.section-title,.cancha-nombre,.confirm-title,.empty-title{font-family:var(--rt-titulo)!important;font-stretch:112%;letter-spacing:-.01em!important}
+.stat-value,.caja-val,.reserva-precio,.producto-precio,.cancha-hora,.topbar-time,.pkg-num,.cp-num,.pkg-precio,.cp-precio,.qty-num{font-family:var(--rt-cifras)!important;font-stretch:112%;font-variant-numeric:tabular-nums}
+/* Barras */
+.topbar{background:#141A23!important;border-bottom:1px solid #2A313D!important;box-shadow:none!important}
+.topbar .topbar-brand{color:#EDF0F5!important}
+.topbar-brand span{color:#A6D93A!important}
+.topbar-time{color:#9AA3B2!important}
+body:not(.light-mode) .topbar{background:#0C0F14!important}
+.avatar{background:#A6D93A!important;color:#1A2600!important}
+.bottom-nav{background:var(--surf1)!important;border-top:1px solid var(--border)!important;box-shadow:none!important}
+.nav-btn.active .nav-label{color:var(--acc)!important}
+.nav-btn.active{background:var(--acc-d)!important}
+/* Superficies planas */
+.card,.stat-card,.modal{background:var(--surf1)!important;border:1px solid var(--border)!important;box-shadow:none!important}
+.modal{border-bottom:none!important}
+.cancha-card{box-shadow:none!important}
+.cancha-card.libre{background:color-mix(in srgb,var(--green) 12%,var(--surf1))!important}
+.cancha-card.ocupada{background:color-mix(in srgb,var(--red) 12%,var(--surf1))!important}
+.cancha-card.proxima{background:color-mix(in srgb,var(--amber) 14%,var(--surf1))!important}
+/* Teclas */
+.btn{transition:transform .08s,box-shadow .08s!important}
+.btn:hover{transform:none!important}
+.btn-primary{background:var(--acc)!important;color:var(--on-acc)!important;border:1.5px solid color-mix(in srgb,var(--acc) 72%,#000)!important;box-shadow:0 3px 0 color-mix(in srgb,var(--acc) 55%,#000)!important;font-weight:700!important}
+.btn-secondary{background:var(--surf1)!important;color:var(--text)!important;border:1px solid var(--border)!important;box-shadow:0 3px 0 var(--border)!important}
+.btn-danger{box-shadow:0 3px 0 color-mix(in srgb,var(--red) 45%,transparent)!important}
+.btn-wa{background:#25A35A!important;color:#fff!important;border:1.5px solid #1B7A43!important;box-shadow:0 3px 0 #145C32!important}
+.btn-primary:active,.btn-secondary:active,.btn-danger:active,.btn-wa:active{transform:translateY(2px)!important;box-shadow:0 1px 0 var(--border)!important}
+.btn-google{background:#fff!important;color:#141A23!important;border:1px solid #C9D1DD!important;box-shadow:0 3px 0 #C9D1DD!important;transition:transform .08s,box-shadow .08s!important}
+.btn-google:active{transform:translateY(2px)!important;box-shadow:0 1px 0 #C9D1DD!important}
+.pin-key,.qty-btn,.pago-btn{box-shadow:0 3px 0 var(--border)!important}
+.pin-key:active,.qty-btn:active{transform:translateY(2px)}
+/* Acento */
+.form-input:focus,.form-select:focus{border-color:var(--acc)!important}
+.predio-tab.active,.pago-btn.active,.predio-pkg.active,.canchas-pkg.active{background:var(--acc-d)!important;border-color:var(--acc)!important;color:var(--text)!important}
+.pago-btn.active .pago-label,.predio-pkg.active .pkg-num,.predio-pkg.active .pkg-label,.canchas-pkg.active .cp-num{color:var(--acc)!important}
+.panel-badge{color:var(--acc)!important;background:var(--acc-d)!important;border-color:var(--acc)!important}
+body.light-mode .resumen-preview{background:#F2FBF5;color:#14532D}
+/* Entrada */
+.login-screen{background:var(--bg)!important}
+.login-form{background:var(--surf1);border:1px solid var(--border);border-radius:16px;padding:24px 22px}
+.login-form::after{content:"Hecho por RavenTechs";display:block;margin:20px auto 0;padding-left:22px;width:max-content;font:600 13px/18px var(--rt-titulo);font-stretch:112%;color:var(--text2);background:no-repeat left center/18px 18px url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 48 48'%3E%3Cpath fill='%23768194' d='M6 30 L18 14 Q24 7 32 10 L44 14 L33 18 Q36 26 30 33 L22 41 L20 33 L10 36 Z'/%3E%3C/svg%3E")}
+:focus-visible{outline:2.5px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*{transition:none!important;animation-duration:.01ms!important}}
+</style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════ LOGIN ═══ -->
+<div id="loginScreen" class="login-screen">
+  <div class="login-logo">⚽</div>
+  <div class="login-title">PeloteAR</div>
+  <div class="login-sub">Ingresá para continuar</div>
+  <div class="login-form">
+    <div class="form-group">
+      <label class="form-label">Email</label>
+      <input class="form-input" id="loginUser" type="text" placeholder="tu@email.com" autocomplete="off">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Contraseña</label>
+      <input class="form-input" id="loginPass" type="password" placeholder="••••••••">
+    </div>
+    <button class="btn-google" onclick="doLoginGoogle()">
+        <div class="google-icon">G</div>
+        Continuar con Google
+      </button>
+      <div class="login-divider">o ingresá con email</div>
+      <button class="btn btn-primary" onclick="doLogin()" style="margin-top:8px">Ingresar</button>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════ APP ═══ -->
+<div id="app" style="display:none">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-brand" onclick="tapBrand()" id="brand-tap" style="cursor:default;user-select:none">Mi <span>Complejo</span></div>
+    <div class="topbar-right">
+      <div class="topbar-time" id="topbarTime">00:00</div>
+      <div class="avatar" onclick="openModal('modal-perfil')">JR</div>
+    </div>
+  </div>
+
+  <!-- MAIN -->
+  <div class="main">
+
+    <!-- ══ DASHBOARD ══ -->
+    <div class="page active" id="page-dashboard">
+      <div class="page-head">
+        <div class="page-title">Buen día 👋</div>
+        <div class="page-sub" id="dashDate">Hoy, cargando...</div>
+      </div>
+      <div id="rtChecklist"></div>
+
+      <div class="predio-selector" id="dash-predio-selector"></div>
+      <div id="dueno-panel"></div>
+
+      <div class="stats-grid">
+        <div class="stat-card g">
+          <div class="stat-label">Hoy</div>
+          <div class="stat-value" id="stat-hoy">$0</div>
+          <div class="stat-delta delta-up" id="stat-hoy-delta">— vs ayer</div>
+        </div>
+        <div class="stat-card b">
+          <div class="stat-label">Esta semana</div>
+          <div class="stat-value" id="stat-semana">$0</div>
+          <div class="stat-delta delta-neu">últimos 7 días</div>
+        </div>
+        <div class="stat-card a">
+          <div class="stat-label">Reservas hoy</div>
+          <div class="stat-value" id="stat-reservas">0</div>
+          <div class="stat-delta delta-neu" id="stat-canchas">0 canchas ocupadas</div>
+        </div>
+        <div class="stat-card r">
+          <div class="stat-label">Buffet hoy</div>
+          <div class="stat-value" id="stat-buffet">$0</div>
+          <div class="stat-delta delta-neu">ventas del día</div>
+        </div>
+      </div>
+
+      <!-- MEDIOS DE PAGO -->
+      <div class="section-title">Medios de pago — hoy</div>
+      <div class="card" style="margin: 0 16px 16px">
+        <div class="card-body">
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">💵 Efectivo</span>
+            <span class="caja-val" id="mp-efectivo">$0</span>
+          </div>
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">🔄 Transferencia</span>
+            <span class="caja-val" id="mp-transferencia">$0</span>
+          </div>
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">💙 Mercado Pago</span>
+            <span class="caja-val" id="mp-mp">$0</span>
+          </div>
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">📱 Otras billeteras</span>
+            <span class="caja-val" id="mp-otras">$0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- PRÓXIMAS RESERVAS -->
+      <div class="section-title">Próximas reservas</div>
+      <div class="card" style="margin: 0 16px 16px" id="proximas-list">
+        <div class="card-body">
+          <div class="empty" style="padding:24px">
+            <div class="empty-icon">📅</div>
+            <div class="empty-title">Sin reservas próximas</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- BOTÓN RESUMEN WA -->
+      <div style="padding: 0 16px 24px">
+        <button class="btn btn-wa" onclick="openModal('modal-resumen')">
+          📲 Enviar resumen del día por WhatsApp
+        </button>
+      </div>
+    </div>
+
+    <!-- ══ CANCHAS ══ -->
+    <div class="page" id="page-canchas">
+      <div class="page-head">
+        <div class="page-title">Canchas</div>
+        <div class="page-sub">Estado en tiempo real</div>
+      </div>
+
+      <div class="predio-selector" id="canchas-predio-selector"></div>
+
+      <div class="canchas-grid" id="canchasGrid">
+        <!-- Se genera dinámicamente -->
+      </div>
+
+      <div style="height: 80px"></div>
+    </div>
+
+    <!-- ══ RESERVAS ══ -->
+    <div class="page" id="page-reservas">
+      <div class="page-head">
+        <div class="page-title">Reservas</div>
+        <div class="page-sub" id="reservas-fecha">Hoy</div>
+      </div>
+
+      <div class="predio-selector" id="reservas-predio-selector"></div>
+
+      <!-- NAV DÍA -->
+      <div style="display:flex;align-items:center;gap:10px;padding:0 16px 16px">
+        <button class="btn btn-secondary btn-sm" onclick="cambiarDia(-1)">‹ Anterior</button>
+        <button class="btn btn-secondary btn-sm" style="flex:1" onclick="irHoy()">Hoy</button>
+        <button class="btn btn-secondary btn-sm" onclick="cambiarDia(1)">Siguiente ›</button>
+      </div>
+
+      <div class="card" style="margin:0 16px" id="reservas-list">
+        <div class="empty">
+          <div class="empty-icon">📋</div>
+          <div class="empty-title">Sin reservas este día</div>
+          <div class="empty-sub">Tocá + para agregar una nueva reserva</div>
+        </div>
+      </div>
+
+      <div style="height: 80px"></div>
+    </div>
+
+    <!-- ══ BUFFET ══ -->
+    <div class="page" id="page-buffet">
+      <div class="page-head">
+        <div class="page-title">Buffet</div>
+        <div class="page-sub">Registrar venta rápida</div>
+      </div>
+
+      <!-- CARRITO -->
+      <div id="carrito-bar" style="display:none;margin:0 16px 12px;background:var(--surf2);border:1px solid var(--border2);border-radius:var(--r);padding:12px 14px;display:flex;align-items:center;justify-content:space-between">
+        <div>
+          <div style="font-size:12px;color:var(--text2)">Total a cobrar</div>
+          <div style="font-size:22px;font-weight:700;letter-spacing:-0.03em" id="carrito-total">$0</div>
+        </div>
+        <button class="btn btn-primary btn-sm" onclick="cobrarBuffet()">Cobrar</button>
+      </div>
+
+      <div class="card" style="margin:0 16px" id="productos-list">
+        <div class="empty">
+          <div class="empty-icon">🥤</div>
+          <div class="empty-title">Sin productos</div>
+          <div class="empty-sub">Tocá + para agregar productos al buffet</div>
+        </div>
+      </div>
+
+      <div style="height: 80px"></div>
+    </div>
+
+    <!-- ══ MÁS (Config) ══ -->
+    <div class="page" id="page-mas">
+      <div class="page-head">
+        <div class="page-title">Configuración</div>
+        <div class="page-sub">Ajustes del sistema</div>
+      </div>
+
+      <!-- INFO ACCESO OCULTO -->
+      <div class="config-section">
+        <div class="card">
+          <div class="card-body" style="text-align:center;padding:20px">
+            <div style="font-size:32px;margin-bottom:8px">🔒</div>
+            <div style="font-size:13px;color:var(--text2);line-height:1.5">Funciones avanzadas disponibles<br>a través de tu operador</div>
+          </div>
+        </div>
+      </div>
+
+
+
+      <!-- DATOS DEL COMPLEJO -->
+      <div class="config-section">
+        <div class="config-title">🏢 Datos del complejo</div>
+        <div class="card">
+          <div class="card-body">
+            <div class="form-group">
+              <label class="form-label">Nombre del complejo</label>
+              <input class="form-input" type="text" placeholder="Ej: Complejo Los Pinos" id="config-nombre">
+            </div>
+            <div class="form-group">
+              <label class="form-label">WhatsApp del dueño</label>
+              <input class="form-input" type="tel" placeholder="+54911..." id="config-wa">
+            </div>
+            <div class="form-group">
+              <label class="form-label">Hora inicio precio nocturno</label>
+              <input class="form-input" type="time" value="19:00" id="config-nocturno">
+            </div>
+            <div class="form-group" style="margin-bottom:0">
+              <label class="form-label">Precio turno diurno (1hs)</label>
+              <input class="form-input" type="number" placeholder="Ej: 15000" id="config-precio-dia">
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- NOMBRES DE PREDIOS (solo con 2 o más) -->
+      <div class="config-section" id="predios-nombres-sec" style="display:none">
+        <div class="config-title">🏟️ Nombres de tus predios</div>
+        <div class="card"><div class="card-body">
+          <div id="predios-nombres"></div>
+          <button class="btn btn-primary" onclick="guardarNombresPredios()">Guardar nombres</button>
+        </div></div>
+      </div>
+
+      <!-- MODO PRÁCTICA -->
+      <div class="config-section">
+        <div class="config-title">🎓 Modo Práctica</div>
+        <div class="card"><div class="card-body">
+          <div style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.5">Carga reservas y ventas de buffet de ejemplo (hoy y mañana) para aprender o mostrar la app. Quedan marcadas y se quitan con un botón; tus datos reales no se tocan.</div>
+          <button class="btn btn-primary" onclick="cargarPractica()" style="margin-bottom:8px">🎓 Cargar datos de práctica</button>
+          <button class="btn btn-secondary" onclick="quitarPractica()">🧹 Quitar datos de práctica</button>
+          <div id="practicaMsg" style="font-size:12px;color:var(--text2);margin-top:8px"></div>
+        </div></div>
+      </div>
+
+      <!-- BACKUP -->
+      <div class="config-section">
+        <div class="config-title">💾 Copia de seguridad</div>
+        <div class="card"><div class="card-body">
+          <div style="font-size:13px;color:var(--text2);margin-bottom:12px;line-height:1.5">La app guarda sola una copia una vez por día al abrirla. También podés hacerla cuando quieras.</div>
+          <button class="btn btn-primary" onclick="descargarBackup(false)" style="margin-bottom:8px">⬇️ Descargar backup</button>
+          <button class="btn btn-secondary" onclick="document.getElementById('inputRestore').click()">⬆️ Restaurar backup</button>
+          <input type="file" id="inputRestore" accept=".json" style="display:none" onchange="restaurarBackup(this)">
+          <div style="font-size:12px;color:var(--text2);margin-top:8px">Último backup: <span id="ultimoBackup">—</span></div>
+        </div></div>
+      </div>
+
+      <!-- INSTRUCTIVO -->
+      <div class="config-section">
+        <div class="config-title">❓ Instructivo</div>
+        <div class="card"><div class="card-body">
+          <div style="font-size:13px;color:var(--text2);margin-bottom:12px">Guía paso a paso de cómo usar la app, con preguntas frecuentes.</div>
+          <a href="ayuda/" target="_blank" rel="noopener" style="display:block;text-align:center;padding:12px;border-radius:12px;background:#25D366;color:#fff;font-weight:700;text-decoration:none">📖 Abrir instructivo</a>
+        </div></div>
+      </div>
+
+      <div style="padding:0 16px 32px">
+        <button class="btn btn-primary" onclick="guardarConfig()">Guardar configuración</button>
+      </div>
+    </div>
+
+    <!-- ══ CAJA ══ -->
+    <div class="page" id="page-caja">
+      <div class="page-head">
+        <div class="page-title">Caja</div>
+        <div class="page-sub">Cierres y backup del día</div>
+      </div>
+      <div style="margin:0 16px 12px;display:flex;gap:8px;">
+        <button class="btn btn-secondary btn-sm" onclick="exportarCSVReservas()" style="flex:1">📊 Exportar CSV</button>
+      </div>
+
+      <!-- RESUMEN ACTUAL -->
+      <div class="section-title">Estado actual</div>
+      <div class="card" style="margin:0 16px 16px">
+        <div class="card-body">
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">⚽ Alquileres</span>
+            <span class="caja-val green" id="caja-alquileres">$0</span>
+          </div>
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">🥤 Buffet</span>
+            <span class="caja-val green" id="caja-buffet-val">$0</span>
+          </div>
+          <div class="card-row" style="border-top:1px solid var(--border);margin-top:4px;padding-top:12px">
+            <span style="font-size:15px;font-weight:700">Total del día</span>
+            <span style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--green)" id="caja-total-dia">$0</span>
+          </div>
+          <div class="card-row" id="caja-gastos-row" style="display:none">
+            <span style="color:var(--text2);font-size:14px">💸 Gastos</span>
+            <span class="caja-val" style="color:var(--red)" id="caja-gastos-val">$0</span>
+          </div>
+          <div class="card-row" id="caja-neto-row" style="display:none">
+            <span style="font-size:15px;font-weight:700">Te queda</span>
+            <span style="font-family:'DM Mono',monospace;font-size:20px;font-weight:700;color:var(--green)" id="caja-neto-val">$0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- MEDIOS DE PAGO -->
+      <div class="section-title">Por medio de pago</div>
+      <div class="card" style="margin:0 16px 20px">
+        <div class="card-body">
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">💵 Efectivo</span>
+            <span class="caja-val" id="caja-mp-efectivo">$0</span>
+          </div>
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">🔄 Transferencia</span>
+            <span class="caja-val" id="caja-mp-trans">$0</span>
+          </div>
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">💙 Mercado Pago</span>
+            <span class="caja-val" id="caja-mp-mp">$0</span>
+          </div>
+          <div class="card-row">
+            <span style="color:var(--text2);font-size:14px">📱 Otras billeteras</span>
+            <span class="caja-val" id="caja-mp-otras">$0</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- GASTOS (versión Full) -->
+      <div id="gastos-sec">
+        <div class="section-title">Gastos del día</div>
+        <div class="card" style="margin:0 16px 12px"><div class="card-body" id="gastos-lista"></div></div>
+        <div style="padding:0 16px 20px"><button class="btn btn-secondary" onclick="abrirGasto()">💸 Cargar un gasto</button></div>
+      </div>
+
+      <!-- BOTÓN CIERRE -->
+      <div style="padding:0 16px 16px">
+        <div class="cierre-btn" onclick="confirmarCierre('parcial')">
+          <span class="cierre-btn-icon">🔒</span>
+          <div class="cierre-btn-title">Cierre parcial de caja</div>
+          <div class="cierre-btn-sub">Registra el estado actual · No resetea nada</div>
+        </div>
+      </div>
+
+      <div style="padding:0 16px 24px">
+        <div class="cierre-btn" onclick="confirmarCierre('final')" style="border-color:rgba(239,68,68,0.6);background:linear-gradient(135deg,#1f0808,#330d0d)">
+          <span class="cierre-btn-icon">🔐</span>
+          <div class="cierre-btn-title">Cierre final del día</div>
+          <div class="cierre-btn-sub">Envía resumen · Hace backup · Registra cierre completo</div>
+        </div>
+      </div>
+
+      <!-- HISTORIAL DE CIERRES -->
+      <div class="section-title">Historial de cierres de hoy</div>
+      <div class="card" style="margin:0 16px 32px" id="historial-cierres">
+        <div class="card-body">
+          <div class="empty" style="padding:20px">
+            <div class="empty-icon">📋</div>
+            <div class="empty-title">Sin cierres registrados</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main -->
+
+  <!-- BOTTOM NAV -->
+  <nav class="bottom-nav">
+    <button class="nav-btn active" onclick="showPage('dashboard', this)">
+      <span class="nav-icon">📊</span>
+      <span class="nav-label">Dashboard</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('canchas', this)">
+      <span class="nav-icon">🟢</span>
+      <span class="nav-label">Canchas</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('reservas', this)">
+      <span class="nav-icon">📅</span>
+      <span class="nav-label">Reservas</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('buffet', this)">
+      <span class="nav-icon">🥤</span>
+      <span class="nav-label">Buffet</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('caja', this)">
+      <span class="nav-icon">💰</span>
+      <span class="nav-label">Caja</span>
+    </button>
+    <button class="nav-btn" onclick="showPage('mas', this)">
+      <span class="nav-icon">⚙️</span>
+      <span class="nav-label">Config</span>
+    </button>
+  </nav>
+
+  <!-- FAB -->
+  <button class="fab" id="fab-btn" onclick="onFabClick()">＋</button>
+
+</div><!-- /app -->
+
+<!-- ════════════════════ MODALES ════════════════════ -->
+
+<!-- MODAL CANCHA -->
+<div class="modal-overlay" id="modal-cancha">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="modal-cancha-nombre">Cancha 1</div>
+    <div class="modal-sub" id="modal-cancha-estado">Libre · Precio diurno: $15.000/hs</div>
+    <div class="action-list">
+      <div class="action-item" onclick="abrirReserva(); closeModal('modal-cancha')">
+        <div class="action-icon green">📅</div>
+        <div class="action-text">
+          <div class="a-title">Nueva reserva</div>
+          <div class="a-sub">Registrar turno para esta cancha</div>
+        </div>
+      </div>
+      <div class="action-item" onclick="abrirCobro(); closeModal('modal-cancha')">
+        <div class="action-icon amber">💰</div>
+        <div class="action-text">
+          <div class="a-title">Cobrar turno</div>
+          <div class="a-sub">Registrar pago de reserva activa</div>
+        </div>
+      </div>
+      <div class="action-item" onclick="closeModal('modal-cancha')">
+        <div class="action-icon red">❌</div>
+        <div class="action-text">
+          <div class="a-title">Cancelar reserva</div>
+          <div class="a-sub">Liberar el turno activo</div>
+        </div>
+      </div>
+      <div class="action-item" onclick="closeModal('modal-cancha')">
+        <div class="action-icon gray">📋</div>
+        <div class="action-text">
+          <div class="a-title">Ver historial</div>
+          <div class="a-sub">Reservas anteriores de esta cancha</div>
+        </div>
+      </div>
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn btn-secondary" onclick="closeModal('modal-cancha')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVA RESERVA -->
+<div class="modal-overlay" id="modal-reserva">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Nueva reserva</div>
+    <div class="modal-sub">Completá los datos del turno</div>
+
+    <div class="form-group">
+      <label class="form-label">Cancha</label>
+      <select class="form-select" id="res-cancha"></select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nombre del cliente</label>
+      <input class="form-input" type="text" placeholder="Nombre y apellido" id="res-nombre">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Teléfono</label>
+      <input class="form-input" type="tel" placeholder="+54911..." id="res-tel">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="form-group">
+        <label class="form-label">Fecha</label>
+        <input class="form-input" type="date" id="res-fecha">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Hora inicio</label>
+        <input class="form-input" type="time" id="res-hora">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Duración</label>
+      <select class="form-select" id="res-duracion" onchange="calcularPrecio()">
+        <option value="60">1 hora</option>
+        <option value="90">1 hora 30 min</option>
+        <option value="120">2 horas</option>
+      </select>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Medio de pago</label>
+      <div class="pago-grid">
+        <div class="pago-btn active" onclick="selectPago(this, 'efectivo')">
+          <div class="pago-icon">💵</div>
+          <div class="pago-label">Efectivo</div>
+        </div>
+        <div class="pago-btn" onclick="selectPago(this, 'transferencia')">
+          <div class="pago-icon">🔄</div>
+          <div class="pago-label">Transferencia</div>
+        </div>
+        <div class="pago-btn" onclick="selectPago(this, 'mercadopago')">
+          <div class="pago-icon">💙</div>
+          <div class="pago-label">Mercado Pago</div>
+        </div>
+        <div class="pago-btn" onclick="selectPago(this, 'otra')">
+          <div class="pago-icon">📱</div>
+          <div class="pago-label">Otra billetera</div>
+        </div>
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Observaciones</label>
+      <input class="form-input" type="text" placeholder="Opcional..." id="res-obs">
+    </div>
+
+    <div style="background:var(--surf2);border-radius:var(--r-sm);padding:12px 14px;margin-bottom:16px;display:flex;justify-content:space-between;align-items:center">
+      <span style="font-size:14px;color:var(--text2)">Total a cobrar</span>
+      <span style="font-size:22px;font-weight:700;letter-spacing:-0.03em;color:var(--green)" id="res-precio-display">$15.000</span>
+    </div>
+
+    <button class="btn btn-primary" onclick="guardarReserva()">Confirmar reserva</button>
+    <div style="margin-top:10px">
+      <button class="btn btn-secondary" onclick="closeModal('modal-reserva')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL COBRO BUFFET -->
+<div class="modal-overlay" id="modal-cobro-buffet">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Cobrar venta</div>
+    <div class="modal-sub" id="cobro-detalle">Detalle de la venta</div>
+
+    <div class="form-group">
+      <label class="form-label">Total</label>
+      <div style="font-size:36px;font-weight:700;letter-spacing:-0.04em;color:var(--green);margin-bottom:16px" id="cobro-total-display">$0</div>
+    </div>
+
+    <div class="form-group">
+      <label class="form-label">Medio de pago</label>
+      <div class="pago-grid">
+        <div class="pago-btn active" onclick="selectPago(this, 'efectivo')">
+          <div class="pago-icon">💵</div>
+          <div class="pago-label">Efectivo</div>
+        </div>
+        <div class="pago-btn" onclick="selectPago(this, 'transferencia')">
+          <div class="pago-icon">🔄</div>
+          <div class="pago-label">Transferencia</div>
+        </div>
+        <div class="pago-btn" onclick="selectPago(this, 'mercadopago')">
+          <div class="pago-icon">💙</div>
+          <div class="pago-label">Mercado Pago</div>
+        </div>
+        <div class="pago-btn" onclick="selectPago(this, 'otra')">
+          <div class="pago-icon">📱</div>
+          <div class="pago-label">Otra billetera</div>
+        </div>
+      </div>
+    </div>
+
+    <button class="btn btn-primary" onclick="confirmarCobroBuffet()">Confirmar cobro</button>
+    <div style="margin-top:10px">
+      <button class="btn btn-secondary" onclick="closeModal('modal-cobro-buffet')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NUEVO PRODUCTO BUFFET -->
+<div class="modal-overlay" id="modal-producto">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Nuevo producto</div>
+    <div class="modal-sub">Agregá un producto al buffet</div>
+
+    <div class="form-group">
+      <label class="form-label">Nombre del producto</label>
+      <input class="form-input" type="text" placeholder="Ej: Coca-Cola 500ml" id="prod-nombre">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="form-group">
+        <label class="form-label">Precio</label>
+        <input class="form-input" type="number" placeholder="0" id="prod-precio">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stock inicial</label>
+        <input class="form-input" type="number" placeholder="0" id="prod-stock">
+      </div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Emoji (ícono)</label>
+      <input class="form-input" type="text" placeholder="🥤" id="prod-emoji" maxlength="2">
+    </div>
+    <div class="form-group" style="margin-bottom:0">
+      <label class="form-label">Alerta de stock bajo</label>
+      <input class="form-input" type="number" placeholder="Ej: 5" id="prod-alerta">
+    </div>
+    <div style="margin-top:16px">
+      <button class="btn btn-primary" onclick="guardarProducto()">Agregar producto</button>
+    </div>
+    <div style="margin-top:10px">
+      <button class="btn btn-secondary" onclick="closeModal('modal-producto')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL RESUMEN WHATSAPP -->
+<div class="modal-overlay" id="modal-resumen">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Resumen del día</div>
+    <div class="modal-sub">Listo para enviar por WhatsApp</div>
+    <div class="resumen-preview" id="resumen-texto"></div>
+    <button class="btn btn-wa" onclick="enviarResumenWA()">📲 Abrir WhatsApp y enviar</button>
+    <div style="margin-top:10px">
+      <button class="btn btn-secondary" onclick="closeModal('modal-resumen')">Cerrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL GASTO (versión Full) -->
+<div class="modal-overlay" id="modal-gasto">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Cargar un gasto</div>
+    <div class="modal-sub">Anotá en qué gastaste y la app te dice cuánto te queda</div>
+    <div class="form-group"><label class="form-label">¿En qué gastaste?</label><input class="form-input" type="text" placeholder="Ej: Reposición de bebidas" id="gasto-concepto"></div>
+    <div class="form-group"><label class="form-label">Proveedor (opcional)</label><input class="form-input" type="text" placeholder="Ej: Distribuidora Norte" id="gasto-proveedor"></div>
+    <div class="form-group"><label class="form-label">Monto</label><input class="form-input" type="number" placeholder="0" id="gasto-monto"></div>
+    <button class="btn btn-primary" onclick="guardarGasto()">Guardar gasto</button>
+    <div style="margin-top:10px"><button class="btn btn-secondary" onclick="closeModal('modal-gasto')">Cancelar</button></div>
+  </div>
+</div>
+
+<!-- MODAL PLUS: PANEL DEL DUEÑO BLOQUEADO -->
+<div class="modal-overlay" id="modal-dueno-lock">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div style="text-align:center;font-size:44px;margin-bottom:6px">🔒</div>
+    <div class="modal-title" style="text-align:center">Panel del dueño</div>
+    <div class="modal-sub" style="text-align:center">Mirá todos tus predios juntos: total del día y detalle de cada uno, sin llamar a nadie. Es un servicio adicional.</div>
+    <a class="btn btn-wa" style="display:block;text-align:center;text-decoration:none" target="_blank" rel="noopener" href="https://wa.me/5491136547592?text=Hola%20RavenTechs%2C%20quiero%20el%20Panel%20del%20due%C3%B1o%20de%20PeloteAR">📲 Pedirlo por WhatsApp</a>
+    <div style="margin-top:10px"><button class="btn btn-secondary" onclick="closeModal('modal-dueno-lock')">Cerrar</button></div>
+  </div>
+</div>
+
+<!-- MODAL PERFIL -->
+<div class="modal-overlay" id="modal-perfil">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title">Mi cuenta</div>
+    <div class="modal-sub">Sesión activa</div>
+    <div style="text-align:center;margin-bottom:24px">
+      <div style="width:64px;height:64px;background:linear-gradient(135deg,var(--green),#00875A);border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:26px;font-weight:700;color:#fff;margin:0 auto 12px" id="perfil-avatar">JR</div>
+      <div style="font-size:17px;font-weight:700" id="perfil-nombre">Usuario</div>
+      <div style="font-size:13px;color:var(--text2);margin-top:4px" id="perfil-email">-</div>
+    </div>
+    <button class="btn btn-secondary" onclick="document.body.classList.toggle('light-mode')" style="margin-bottom:8px">🌙 / ☀️ Tema</button>
+      <button class="btn btn-danger" onclick="doLogout()">Cerrar sesión</button>
+    <div style="margin-top:10px">
+      <button class="btn btn-secondary" onclick="closeModal('modal-perfil')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- CONFIRMACIÓN CIERRE -->
+<div class="confirm-overlay" id="confirm-cierre">
+  <div class="confirm-box">
+    <span class="confirm-icon" id="confirm-icon">🔒</span>
+    <div class="confirm-title" id="confirm-title">Cierre parcial</div>
+    <div class="confirm-sub" id="confirm-sub">Se va a registrar el estado actual de la caja y enviar el resumen por WhatsApp.</div>
+    <div class="confirm-actions">
+      <button class="btn btn-secondary" style="flex:1" onclick="document.getElementById('confirm-cierre').classList.remove('open')">Cancelar</button>
+      <button class="btn btn-danger" style="flex:1;background:var(--red);color:#fff" id="confirm-ok-btn" onclick="ejecutarCierre()">Confirmar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PIN -->
+<div class="modal-overlay" id="modal-pin">
+  <div class="modal" style="text-align:center">
+    <div class="modal-handle"></div>
+    <div style="font-size:28px;margin-bottom:8px">🔐</div>
+    <div class="modal-title">Panel del operador</div>
+    <div class="modal-sub">Ingresá el código de acceso</div>
+
+    <div class="pin-display">
+      <div class="pin-dot" id="pd-0"></div>
+      <div class="pin-dot" id="pd-1"></div>
+      <div class="pin-dot" id="pd-2"></div>
+      <div class="pin-dot" id="pd-3"></div>
+    </div>
+
+    <div class="pin-grid">
+      <div class="pin-key" onclick="pinKey(1)">1</div>
+      <div class="pin-key" onclick="pinKey(2)">2</div>
+      <div class="pin-key" onclick="pinKey(3)">3</div>
+      <div class="pin-key" onclick="pinKey(4)">4</div>
+      <div class="pin-key" onclick="pinKey(5)">5</div>
+      <div class="pin-key" onclick="pinKey(6)">6</div>
+      <div class="pin-key" onclick="pinKey(7)">7</div>
+      <div class="pin-key" onclick="pinKey(8)">8</div>
+      <div class="pin-key" onclick="pinKey(9)">9</div>
+      <div class="pin-key del" onclick="pinDel()">⌫</div>
+      <div class="pin-key zero" onclick="pinKey(0)">0</div>
+    </div>
+
+    <div style="margin-top:20px">
+      <button class="btn btn-secondary" onclick="closeModal('modal-pin');resetPin()">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL PANEL OPERADOR OCULTO -->
+<div class="modal-overlay" id="modal-operador">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div style="text-align:center;margin-bottom:20px">
+      <div class="panel-badge">🔐 Panel del operador</div>
+      <div class="modal-title">Configuración avanzada</div>
+      <div class="modal-sub">Visible solo para el operador del sistema</div>
+    </div>
+
+    <!-- TIPO DEPORTE -->
+    <div style="margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);margin-bottom:10px">Tipo de deporte</div>
+      <select class="form-select" id="op-deporte" onchange="cambiarDeporte(this.value)">
+        <option value="futbol7">⚽ Fútbol 7</option>
+        <option value="futbol5">⚽ Fútbol 5</option>
+        <option value="futbol11">⚽ Fútbol 11</option>
+        <option value="padel">🎾 Pádel</option>
+        <option value="tenis">🎾 Tenis</option>
+      </select>
+    </div>
+
+    <!-- CANCHAS -->
+    <div style="margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);margin-bottom:4px">Cantidad de canchas</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:10px">Base incluye 2. Adicional por paquete.</div>
+      <div class="canchas-pkg-grid" id="canchas-pkg-grid">
+        <div class="canchas-pkg active" onclick="selectCanchas(this, 2)">
+          <div class="cp-num">2</div>
+          <div class="cp-label">Base</div>
+          <div class="cp-precio">Incluido</div>
+        </div>
+        <div class="canchas-pkg" onclick="selectCanchas(this, 4)">
+          <div class="cp-num">4</div>
+          <div class="cp-label">Canchas</div>
+          <div class="cp-precio">+$XX/mes</div>
+        </div>
+        <div class="canchas-pkg" onclick="selectCanchas(this, 6)">
+          <div class="cp-num">6</div>
+          <div class="cp-label">Canchas</div>
+          <div class="cp-precio">+$XX/mes</div>
+        </div>
+        <div class="canchas-pkg" onclick="selectCanchas(this, 8)">
+          <div class="cp-num">8</div>
+          <div class="cp-label">Canchas</div>
+          <div class="cp-precio">+$XX/mes</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- PREDIOS -->
+    <div style="margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);margin-bottom:4px">Cantidad de predios</div>
+      <div style="font-size:12px;color:var(--text3);margin-bottom:10px">Sedes habilitadas para este cliente</div>
+      <div class="predios-grid" id="predios-grid">
+        <div class="predio-pkg active" onclick="selectPredio(this, 1)">
+          <div class="pkg-num">1</div>
+          <div class="pkg-label">Predio base</div>
+          <div class="pkg-precio">Incluido</div>
+        </div>
+        <div class="predio-pkg" onclick="selectPredio(this, 2)">
+          <div class="pkg-num">2</div>
+          <div class="pkg-label">Predios</div>
+          <div class="pkg-precio">+$XX/mes</div>
+        </div>
+        <div class="predio-pkg" onclick="selectPredio(this, 3)">
+          <div class="pkg-num">3</div>
+          <div class="pkg-label">Predios</div>
+          <div class="pkg-precio">+$XX/mes</div>
+        </div>
+        <div class="predio-pkg" onclick="selectPredio(this, 4)">
+          <div class="pkg-num">4</div>
+          <div class="pkg-label">Predios</div>
+          <div class="pkg-precio">+$XX/mes</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- SWITCHES -->
+    <div style="margin-bottom:20px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);margin-bottom:10px">Módulos activos</div>
+      <div class="card">
+        <div class="card-body">
+          <div class="switch-row">
+            <div class="switch-info">
+              <div class="sw-name">Buffet / cantina</div>
+              <div class="sw-desc">Activa el módulo de ventas</div>
+            </div>
+            <label class="toggle"><input type="checkbox" checked id="sw-buffet" onchange="toggleFeature('buffet', this.checked)"><span class="toggle-slider"></span></label>
+          </div>
+          <div class="switch-row">
+            <div class="switch-info">
+              <div class="sw-name">Gastos</div>
+              <div class="sw-desc">Carga de gastos y «Te queda» (versión Full)</div>
+            </div>
+            <label class="toggle"><input type="checkbox" checked id="sw-gastos" onchange="toggleFeature('gastos', this.checked)"><span class="toggle-slider"></span></label>
+          </div>
+          <div class="switch-row">
+            <div class="switch-info">
+              <div class="sw-name">Precio nocturno</div>
+              <div class="sw-desc">Diferencia precio según horario</div>
+            </div>
+            <label class="toggle"><input type="checkbox" checked onchange="toggleFeature('nocturno', this.checked)"><span class="toggle-slider"></span></label>
+          </div>
+          <div class="switch-row">
+            <div class="switch-info">
+              <div class="sw-name">Mercado Pago</div>
+              <div class="sw-desc">Habilitar como medio de pago</div>
+            </div>
+            <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+          </div>
+          <div class="switch-row">
+            <div class="switch-info">
+              <div class="sw-name">Otras billeteras</div>
+              <div class="sw-desc">Ualá, Modo, Naranja X, etc.</div>
+            </div>
+            <label class="toggle"><input type="checkbox" checked><span class="toggle-slider"></span></label>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div style="margin:18px 0 10px">
+      <div style="font-size:11px;font-weight:700;letter-spacing:0.08em;text-transform:uppercase;color:var(--text3);margin-bottom:10px">👥 Clientes y prueba gratis</div>
+      <div id="rtAdmClientes" style="max-height:260px;overflow:auto;font-size:13px">Cargando…</div>
+      <a href="muestrario.html" style="display:block;margin-top:10px;text-decoration:none;color:inherit;border:1px solid #00C27C;border-radius:12px;padding:10px 12px">🖥️ Muestrario en vivo (pantalla doble) →</a>
+    </div>
+    <button class="btn btn-primary" onclick="closeModal('modal-operador')">Cerrar panel</button>
+  </div>
+</div>
+
+<!-- MODAL EDITAR PRODUCTO -->
+<div class="modal-overlay" id="modal-editar-producto">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <div class="modal-title" id="edit-prod-title">Editar producto</div>
+    <div class="modal-sub">Modificá los datos del producto</div>
+    <input type="hidden" id="edit-prod-id">
+
+    <div class="form-group">
+      <label class="form-label">Nombre</label>
+      <input class="form-input" type="text" id="edit-prod-nombre">
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="form-group">
+        <label class="form-label">Precio</label>
+        <input class="form-input" type="number" id="edit-prod-precio">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Stock</label>
+        <input class="form-input" type="number" id="edit-prod-stock">
+      </div>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+      <div class="form-group">
+        <label class="form-label">Emoji</label>
+        <input class="form-input" type="text" id="edit-prod-emoji" maxlength="2">
+      </div>
+      <div class="form-group">
+        <label class="form-label">Alerta stock</label>
+        <input class="form-input" type="number" id="edit-prod-alerta">
+      </div>
+    </div>
+
+    <div class="edit-actions">
+      <button class="btn btn-primary" onclick="guardarEdicionProducto()">Guardar cambios</button>
+    </div>
+    <div class="edit-actions">
+      <button class="btn btn-danger" onclick="eliminarProducto()">🗑️ Eliminar producto</button>
+    </div>
+    <div style="margin-top:8px">
+      <button class="btn btn-secondary" onclick="closeModal('modal-editar-producto')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════ API FIREBASE ═══
+
+/* v2: los datos de cada dueño viven en Firestore: usuarios/{uid}/(datos|reservas|ventas|cierres|backups).
+   Antes iban a un servidor externo sin cuentas; ya no se usa. Funciona sin conexión (se sincroniza al volver). */
+function _pRef() {
+  var u = window.CURRENT_USER;
+  if (!u || !u.uid || typeof dbPelotear === 'undefined') return null;
+  return dbPelotear.collection('usuarios').doc(u.uid);
+}
+function _pLimpio(o) { return JSON.parse(JSON.stringify(o)); }
+function _pErr(origen, e) { try { console.warn(origen, e && e.message); logError(origen, (e && e.message) || String(e)); } catch (_) {} }
+
+async function apiGet(path) {
+  var r = _pRef(); if (!r) return null;
+  try {
+    if (path === '/config') { var d = await r.collection('datos').doc('config').get(); return d.exists ? d.data() : null; }
+    if (path === '/productos') { var d2 = await r.collection('datos').doc('productos').get(); return d2.exists ? (d2.data().lista || null) : null; }
+    if (path.indexOf('/reservas/') === 0) {
+      var f = path.slice(10);
+      var s1 = await r.collection('reservas').where('fecha', '>=', f).get();
+      return s1.docs.map(function (x) { return Object.assign({}, x.data(), { id: x.id }); });
+    }
+    if (path.indexOf('/ventas/') === 0) {
+      var f2 = path.slice(8);
+      var s2 = await r.collection('ventas').where('fecha', '==', f2).get();
+      return s2.docs.map(function (x) { return Object.assign({}, x.data(), { id: x.id }); });
+    }
+    if (path.indexOf('/semana/') === 0) {
+      var rg = path.slice(8).split('_'); /* /semana/<desde>_<hasta>: reservas y ventas de esos días (hasta excluido) */
+      var sa = await r.collection('reservas').where('fecha', '>=', rg[0]).where('fecha', '<', rg[1]).get();
+      var sb = await r.collection('ventas').where('fecha', '>=', rg[0]).where('fecha', '<', rg[1]).get();
+      return { reservas: sa.docs.map(function (x) { return x.data(); }), ventas: sb.docs.map(function (x) { return x.data(); }) };
+    }
+    if (path.indexOf('/gastos/') === 0) {
+      var s4 = await r.collection('gastos').where('fecha', '==', path.slice(8)).get();
+      return s4.docs.map(function (x) { return Object.assign({}, x.data(), { id: x.id }); });
+    }
+    if (path === '/cierres') {
+      var s3 = await r.collection('cierres').orderBy('timestamp', 'desc').limit(30).get();
+      return s3.docs.map(function (x) { return x.data(); }).reverse();
+    }
+  } catch (e) { _pErr('apiGet' + path, e); }
+  return null;
+}
+
+async function apiPost(path, body) {
+  var r = _pRef(); if (!r) return null;
+  try {
+    var data = _pLimpio(body);
+    if (path === '/config') { r.collection('datos').doc('config').set(data, { merge: true }).catch(function (e) { _pErr('postConfig', e); }); return { ok: true }; }
+    if (path === '/productos') { r.collection('datos').doc('productos').set({ lista: data.lista || [] }).catch(function (e) { _pErr('postProductos', e); }); return { ok: true }; }
+    var colName = { '/reservas': 'reservas', '/ventas': 'ventas', '/cierres': 'cierres', '/gastos': 'gastos' }[path];
+    if (colName) { var ref = r.collection(colName).doc(); ref.set(data).catch(function (e) { _pErr('post' + path, e); }); return { ok: true, id: ref.id }; }
+    if (path === '/backup') { r.collection('backups').doc(String(body.fecha)).set(data).catch(function (e) { _pErr('postBackup', e); }); return { ok: true }; }
+  } catch (e) { _pErr('apiPost' + path, e); }
+  return null;
+}
+
+async function apiDelete(path) {
+  var r = _pRef(); if (!r) return false;
+  try {
+    var m = path.match(/^\/(reservas|ventas|gastos)\/(.+)$/);
+    if (m) { await r.collection(m[1]).doc(m[2]).delete(); return true; }
+  } catch (e) { _pErr('apiDelete', e); }
+  return false;
+}
+
+// ═══════════════════════════════ ESTADO GLOBAL ═══
+
+// ── UTILIDADES (van primero porque todo lo demás las necesita) ──
+function hoy() {
+  return new Date().toISOString().slice(0, 10);
+}
+
+function sumarMinutos(hora, mins) {
+  const [h, m] = hora.split(':').map(Number);
+  const total = h * 60 + m + mins;
+  return String(Math.floor(total/60)).padStart(2,'0') + ':' + String(total%60).padStart(2,'0');
+}
+
+function estadoCanchaDemo(canchaId, reservas) {
+  const ahora = new Date().toTimeString().slice(0,5);
+  const hoyStr = hoy();
+  const reservasCancha = reservas.filter(r => r.canchaId === canchaId && r.fecha === hoyStr);
+  const activa = reservasCancha.find(r => r.hora <= ahora && ahora < sumarMinutos(r.hora, r.duracion));
+  if (activa) return 'ocupada';
+  const proxima = reservasCancha.find(r => r.hora > ahora);
+  if (proxima) return 'proxima';
+  return 'libre';
+}
+
+// ── DATOS DE DEMO ──
+const hoyStr = hoy();
+
+const DEMO_RESERVAS = [
+  { id: 1, canchaId: 1, nombre: 'Lucas Martínez', tel: '1155443322', fecha: hoyStr, hora: '08:00', duracion: 60, precio: 15000, pago: 'efectivo', estado: 'confirmada' },
+  { id: 2, canchaId: 2, nombre: 'Grupo de Rodrigo', tel: '1144332211', fecha: hoyStr, hora: '09:00', duracion: 90, precio: 22500, pago: 'mercadopago', estado: 'confirmada' },
+  { id: 3, canchaId: 1, nombre: 'Diego Fernández', tel: '1166554433', fecha: hoyStr, hora: '10:00', duracion: 60, precio: 15000, pago: 'transferencia', estado: 'confirmada' },
+  { id: 4, canchaId: 2, nombre: 'Equipo Los Pibes', tel: '1177665544', fecha: hoyStr, hora: '11:30', duracion: 60, precio: 15000, pago: 'efectivo', estado: 'confirmada' },
+  { id: 5, canchaId: 1, nombre: 'Sebastián Torres', tel: '1188776655', fecha: hoyStr, hora: '14:00', duracion: 90, precio: 22500, pago: 'efectivo', estado: 'confirmada' },
+  { id: 6, canchaId: 2, nombre: 'Pablo y amigos', tel: '1199887766', fecha: hoyStr, hora: '16:00', duracion: 60, precio: 15000, pago: 'mercadopago', estado: 'confirmada' },
+  { id: 7, canchaId: 1, nombre: 'Matías Gómez', tel: '1100998877', fecha: hoyStr, hora: '20:00', duracion: 60, precio: 20000, pago: 'efectivo', estado: 'confirmada' },
+  { id: 8, canchaId: 2, nombre: 'Gastón Pérez', tel: '1111009988', fecha: hoyStr, hora: '21:00', duracion: 90, precio: 30000, pago: 'transferencia', estado: 'confirmada' },
+];
+
+const DEMO_VENTAS_BUFFET = [
+  { id: 101, items: {}, total: 3500, pago: 'efectivo', fecha: hoyStr, hora: '09:15' },
+  { id: 102, items: {}, total: 2400, pago: 'mercadopago', fecha: hoyStr, hora: '10:30' },
+  { id: 103, items: {}, total: 1800, pago: 'efectivo', fecha: hoyStr, hora: '11:45' },
+  { id: 104, items: {}, total: 4200, pago: 'efectivo', fecha: hoyStr, hora: '14:20' },
+  { id: 105, items: {}, total: 2000, pago: 'transferencia', fecha: hoyStr, hora: '16:10' },
+];
+
+const STATE = {
+  currentPage: 'dashboard',
+  currentPago: 'efectivo',
+  currentCancha: null,
+  reservasFecha: new Date(),
+  predios: [
+    { id: 1, nombre: 'Predio 1', direccion: '' }
+  ],
+  predioActivo: 1,
+  canchas: [
+    { id: 1, predioId: 1, nombre: 'Cancha 1', deporte: 'Fútbol 7', estado: 'libre', precioDia: 15000, precioNoche: 20000 },
+    { id: 2, predioId: 1, nombre: 'Cancha 2', deporte: 'Fútbol 7', estado: 'libre', precioDia: 15000, precioNoche: 20000 }
+  ],
+  reservas: [],
+  productos: [
+    { id: 1, nombre: 'Coca-Cola 500ml', precio: 1500, stock: 18, alerta: 6, emoji: '🥤' },
+    { id: 2, nombre: 'Agua mineral', precio: 800, stock: 4, alerta: 5, emoji: '💧' },
+    { id: 3, nombre: 'Gatorade', precio: 1800, stock: 10, alerta: 4, emoji: '⚡' },
+    { id: 4, nombre: 'Alfajor Milka', precio: 1200, stock: 15, alerta: 5, emoji: '🍫' },
+    { id: 5, nombre: 'Papas fritas', precio: 2000, stock: 8, alerta: 3, emoji: '🥔' },
+    { id: 6, nombre: 'Empanada', precio: 1500, stock: 20, alerta: 5, emoji: '🥟' },
+    { id: 7, nombre: 'Cerveza lata', precio: 2500, stock: 24, alerta: 6, emoji: '🍺' },
+    { id: 8, nombre: 'Energizante', precio: 2800, stock: 2, alerta: 4, emoji: '🔋' },
+  ],
+  ventasBuffet: [],
+  gastos: [],
+  semanaPrev: { reservas: [], ventas: [] },
+  carrito: {},
+  historialCierres: [],
+  config: {
+    nombre: '',
+    wa: '',
+    nocturnoDesde: '19:00',
+    precioDia: 15000,
+    features: { buffet: true, nocturno: true },
+    predios: 1
+  }
+};
+
+// ═══════════════════════════════ LOGIN ═══
+
+async function doLogin() {
+  const user = document.getElementById('loginUser').value.trim();
+  const pass = document.getElementById('loginPass').value;
+  if (!user || !pass) { showToast('Completá email y contraseña'); return; }
+  try {
+    await fbAuth.signInWithEmailAndPassword(user, pass);
+  } catch (err) {
+    showToast('Email o contraseña incorrectos');
+  }
+}
+
+async function doLogout() {
+  try {
+    if (typeof fbAuth !== 'undefined') await fbAuth.signOut();
+  } catch(e) {}
+  closeModal('modal-perfil');
+}
+
+// ═══════════════════════════════ INIT ═══
+
+async function initApp() {
+  updateClock();
+  setInterval(updateClock, 1000);
+  updateDashDate();
+
+  // Mostrar datos demo inmediatamente mientras carga Firebase
+  renderSelectorPredios('dash-predio-selector', true);
+  renderSelectorPredios('canchas-predio-selector', false);
+  renderSelectorPredios('reservas-predio-selector', false);
+  updateDashboard();
+  renderCanchas();
+  renderReservas();
+  renderProductos();
+
+  // Intentar cargar datos reales de Firebase en segundo plano
+  try {
+    const config = await apiGet('/config');
+    if (config && config.nombre) {
+      STATE.config = { ...STATE.config, ...config };
+      try { restaurarPredios(); aplicarFeatures(); const a = document.getElementById('sw-buffet'); if (a) a.checked = featOn('buffet'); const b = document.getElementById('sw-gastos'); if (b) b.checked = featOn('gastos'); } catch (e) { console.warn('predios', e); }
+      const brand = document.getElementById('brand-tap');
+      if (brand) {
+        const parts = config.nombre.split(' ');
+        brand.innerHTML = parts[0] + (parts.length > 1 ? ' <span>' + parts.slice(1).join(' ') + '</span>' : '');
+      }
+    }
+
+    const productos = await apiGet('/productos');
+    if (productos && productos.length > 0) {
+      STATE.productos = productos;
+      renderProductos();
+    }
+
+    const reservas = await apiGet('/reservas/' + hoy());
+    if (reservas && reservas.length > 0) {
+      STATE.reservas = reservas;
+      STATE.canchas.forEach(c => {
+        c.estado = estadoCanchaDemo(c.id, reservas);
+      });
+      updateDashboard();
+      renderCanchas();
+      renderReservas();
+    }
+
+    const cierresPrev = await apiGet('/cierres');
+    if (cierresPrev && cierresPrev.length) { STATE.historialCierres = cierresPrev; try { renderHistorialCierres(); } catch (_) {} }
+
+    const ventas = await apiGet('/ventas/' + hoy());
+    if (ventas && ventas.length > 0) {
+      STATE.ventasBuffet = ventas;
+      updateDashboard();
+    }
+    const prev = await apiGet('/semana/' + fechaMenos(6) + '_' + hoy());
+    if (prev) { STATE.semanaPrev = prev; updateDashboard(); }
+    const gastosHoy = await apiGet('/gastos/' + hoy());
+    if (gastosHoy && gastosHoy.length) { STATE.gastos = gastosHoy; try { actualizarVistaCaja(); } catch (_) {} }
+  } catch(e) {
+    // Firebase no disponible, usar datos demo
+    console.log('Usando datos demo');
+  }
+}
+
+function updateClock() {
+  const now = new Date();
+  document.getElementById('topbarTime').textContent =
+    now.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+}
+
+function updateDashDate() {
+  const now = new Date();
+  document.getElementById('dashDate').textContent =
+    now.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+// ═══════════════════════════════ NAVEGACIÓN ═══
+
+function showPage(id, btn) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + id).classList.add('active');
+  if (btn) btn.classList.add('active');
+  STATE.currentPage = id;
+
+  const fab = document.getElementById('fab-btn');
+  fab.style.display = ['canchas', 'reservas', 'buffet'].includes(id) ? 'flex' : 'none';
+
+  if (id === 'dashboard') rtChkPintar();
+  if (id === 'mas') renderNombresPredios();
+  if (id === 'reservas') renderReservas();
+  if (id === 'buffet') renderProductos();
+  if (id === 'caja') {
+    actualizarVistaCaja();
+    renderHistorialCierres();
+  }
+}
+
+function onFabClick() {
+  if (STATE.currentPage === 'reservas') abrirReserva();
+  else if (STATE.currentPage === 'buffet') openModal('modal-producto');
+  else if (STATE.currentPage === 'canchas') abrirReserva();
+}
+
+/* ── PREDIOS (sucursales): filtro por predio y Plus «Panel del dueño» ──
+   Una reserva pertenece al predio de su cancha; una venta de buffet, un gasto o un cierre llevan predioId (los anteriores, sin campo, son del Predio 1). */
+window.RT_PLUS = false;
+function rtPlus() { return window.RT_PLUS === true || !!(window.rtIsAdmin && window.rtIsAdmin()); }
+function predioDe(item) {
+  if (item && item.canchaId !== undefined) { const c = STATE.canchas.find(c => c.id === item.canchaId); return c ? c.predioId : 1; }
+  return (item && item.predioId) || 1;
+}
+function enPredio(item, pid) { return pid === 0 || predioDe(item) === pid; }
+function nombrePredio(pid) { const p = STATE.predios.find(p => p.id === pid); return p ? p.nombre : 'Predio ' + pid; }
+function predioParaGuardar() { return STATE.predioActivo === 0 ? 1 : STATE.predioActivo; }
+function featOn(k) { return !STATE.config.features || STATE.config.features[k] !== false; }
+function fechaMenos(dias) { const d = new Date(); d.setDate(d.getDate() - dias); return d.toISOString().slice(0, 10); }
+function totalPrevio(pid, desde, hasta) {
+  const rs = STATE.semanaPrev.reservas.filter(r => r.fecha >= desde && r.fecha < hasta && enPredio(r, pid));
+  const vs = STATE.semanaPrev.ventas.filter(v => v.fecha >= desde && v.fecha < hasta && enPredio(v, pid));
+  return rs.reduce((a, r) => a + (r.precio || 0), 0) + vs.reduce((a, v) => a + (v.total || 0), 0);
+}
+function totalPredio(pid, fecha) {
+  const rs = STATE.reservas.filter(r => r.fecha === fecha && enPredio(r, pid));
+  const vs = STATE.ventasBuffet.filter(v => v.fecha === fecha && enPredio(v, pid));
+  return { n: rs.length, total: rs.reduce((a, r) => a + (r.precio || 0), 0) + vs.reduce((a, v) => a + (v.total || 0), 0) };
+}
+function rtDuenoBloqueado() {
+  const m = document.getElementById('modal-dueno-lock'); if (m) m.classList.add('open');
+}
+function renderPanelDueno() {
+  const box = document.getElementById('dueno-panel'); if (!box) return;
+  if (STATE.predioActivo !== 0 || !rtPlus() || STATE.predios.length < 2) { box.innerHTML = ''; return; }
+  const f = hoy(); let totalTodos = 0, filas = '';
+  STATE.predios.forEach(p => {
+    const t = totalPredio(p.id, f); totalTodos += t.total;
+    filas += `<div class="card-row" style="align-items:center"><div><div style="font-weight:700;font-size:15px">🏟️ ${p.nombre}</div><div style="color:var(--text2);font-size:13px">${t.n} reserva${t.n !== 1 ? 's' : ''} · ${formatPeso(t.total)}</div></div><button class="btn btn-secondary btn-sm" onclick="cambiarPredio(${p.id},'dash-predio-selector')">Ver detalle</button></div>`;
+  });
+  box.innerHTML = `<div class="card" style="margin:0 16px 14px"><div class="card-body"><div style="text-align:center;margin-bottom:10px"><div style="color:var(--text2);font-size:13px">📊 Panel del dueño · todos los predios</div><div style="font-family:'DM Mono',monospace;font-size:30px;font-weight:700;color:var(--green)" id="dueno-total">${formatPeso(totalTodos)}</div></div>${filas}</div></div>`;
+}
+function restaurarPredios() {
+  const cfg = STATE.config || {};
+  const n = Math.max(1, Math.min(4, parseInt(cfg.cantPredios || cfg.predios) || 1));
+  const nombres = cfg.prediosNombres || [];
+  STATE.predios = [];
+  for (let i = 1; i <= n; i++) STATE.predios.push({ id: i, nombre: nombres[i - 1] || ('Predio ' + i), direccion: '' });
+  if (STATE.predioActivo !== 0 && !STATE.predios.some(p => p.id === STATE.predioActivo)) STATE.predioActivo = 1;
+  if (n > 1 || cfg.canchasPorPredio || cfg.deporte || cfg.precioDia) {
+    const pd = parseInt(cfg.precioDia) || 15000;
+    generarCanchas(STATE.predios, parseInt(cfg.canchasPorPredio) || 2, cfg.deporte || 'Fútbol 7', pd, Math.round(pd * 1.33));
+  }
+  refrescarSelectoresPredios(); renderNombresPredios();
+}
+function refrescarSelectoresPredios() {
+  renderSelectorPredios('dash-predio-selector', true);
+  renderSelectorPredios('canchas-predio-selector', false);
+  renderSelectorPredios('reservas-predio-selector', false);
+}
+function renderNombresPredios() {
+  const sec = document.getElementById('predios-nombres-sec'), box = document.getElementById('predios-nombres'); if (!sec || !box) return;
+  if (STATE.predios.length < 2) { sec.style.display = 'none'; return; }
+  sec.style.display = '';
+  box.innerHTML = STATE.predios.map(p => `<div class="form-group"><label class="form-label">Predio ${p.id}</label><input class="form-input" type="text" id="pn-${p.id}" value="${(p.nombre || '').replace(/"/g, '&quot;')}" placeholder="Ej: Centro"></div>`).join('');
+}
+async function guardarNombresPredios() {
+  STATE.predios.forEach(p => { const el = document.getElementById('pn-' + p.id); if (el && el.value.trim()) p.nombre = el.value.trim(); });
+  STATE.config.prediosNombres = STATE.predios.map(p => p.nombre);
+  await apiPost('/config', STATE.config);
+  refrescarSelectoresPredios(); updateDashboard(); renderCanchas(); renderReservas();
+  showToast('Nombres guardados ✅', 'green');
+}
+function aplicarFeatures() {
+  const nb = document.querySelectorAll('.nav-btn')[3]; if (nb) nb.style.display = featOn('buffet') ? 'flex' : 'none';
+  const gs = document.getElementById('gastos-sec'); if (gs) gs.style.display = featOn('gastos') ? '' : 'none';
+  if (!featOn('buffet') && STATE.currentPage === 'buffet') showPage('dashboard', document.querySelectorAll('.nav-btn')[0]);
+  try { actualizarVistaCaja(); } catch (_) {}
+}
+/* ── GASTOS (versión Full) ── */
+function gastosDelDia(pid) { const f = hoy(); return STATE.gastos.filter(g => g.fecha === f && enPredio(g, pid)); }
+function abrirGasto() {
+  ['gasto-concepto', 'gasto-proveedor', 'gasto-monto'].forEach(i => { const e = document.getElementById(i); if (e) e.value = ''; });
+  openModal('modal-gasto');
+}
+async function guardarGasto() {
+  const concepto = document.getElementById('gasto-concepto').value.trim();
+  const proveedor = document.getElementById('gasto-proveedor').value.trim();
+  const monto = parseInt(document.getElementById('gasto-monto').value) || 0;
+  if (!concepto || monto <= 0) { showToast('Completá en qué gastaste y el monto'); return; }
+  const g = { concepto, proveedor, monto, fecha: hoy(), hora: new Date().toTimeString().slice(0, 5), predioId: predioParaGuardar() };
+  const r = await apiPost('/gastos', g); g.id = (r && r.id) || Date.now();
+  STATE.gastos.push(g);
+  closeModal('modal-gasto'); actualizarVistaCaja(); showToast('Gasto guardado ✅', 'green');
+}
+async function borrarGasto(id) {
+  if (!confirm('¿Borrar este gasto?')) return;
+  STATE.gastos = STATE.gastos.filter(g => String(g.id) !== String(id));
+  try { await apiDelete('/gastos/' + id); } catch (_) {}
+  actualizarVistaCaja();
+}
+
+// ═══════════════════════════════ DASHBOARD ═══
+
+function updateDashboard() {
+  const fechaHoy = hoy();
+  const todasHoy = STATE.reservas.filter(r => r.fecha === fechaHoy);
+  const reservasHoy = todasHoy.filter(r => enPredio(r, STATE.predioActivo));
+  const ventasHoyP = STATE.ventasBuffet.filter(v => v.fecha === fechaHoy && enPredio(v, STATE.predioActivo));
+  const totalCanchas = reservasHoy.reduce((s, r) => s + r.precio, 0);
+  const totalBuffet = ventasHoyP.reduce((s, v) => s + v.total, 0);
+  const totalHoy = totalCanchas + totalBuffet;
+
+  document.getElementById('stat-hoy').textContent = formatPeso(totalHoy);
+  const semana = totalHoy + totalPrevio(STATE.predioActivo, fechaMenos(6), fechaHoy);
+  document.getElementById('stat-semana').textContent = formatPeso(semana);
+  const ayer = totalPrevio(STATE.predioActivo, fechaMenos(1), fechaHoy);
+  const dEl = document.getElementById('stat-hoy-delta');
+  if (dEl) {
+    if (ayer > 0) { const pct = Math.round((totalHoy - ayer) * 100 / ayer); dEl.textContent = (pct >= 0 ? '+' : '') + pct + '% vs ayer'; dEl.className = 'stat-delta ' + (pct >= 0 ? 'delta-up' : 'delta-down'); }
+    else { dEl.textContent = 'sin datos de ayer'; dEl.className = 'stat-delta delta-neu'; }
+  }
+  document.getElementById('stat-reservas').textContent = reservasHoy.length;
+
+  const canchasVista = getCanchasFiltradas();
+  const ocupadas = canchasVista.filter(c => c.estado === 'ocupada').length;
+  document.getElementById('stat-canchas').textContent = `${ocupadas} cancha${ocupadas !== 1 ? 's' : ''} ocupada${ocupadas !== 1 ? 's' : ''}`;
+  document.getElementById('stat-buffet').textContent = formatPeso(totalBuffet);
+
+  // Medios de pago
+  const mp = { efectivo: 0, transferencia: 0, mercadopago: 0, otras: 0 };
+  reservasHoy.forEach(r => {
+    if (r.pago === 'efectivo') mp.efectivo += r.precio;
+    else if (r.pago === 'transferencia') mp.transferencia += r.precio;
+    else if (r.pago === 'mercadopago') mp.mercadopago += r.precio;
+    else mp.otras += r.precio;
+  });
+  ventasHoyP.forEach(v => {
+    if (v.pago === 'efectivo') mp.efectivo += v.total;
+    else if (v.pago === 'transferencia') mp.transferencia += v.total;
+    else if (v.pago === 'mercadopago') mp.mercadopago += v.total;
+    else mp.otras += v.total;
+  });
+
+  document.getElementById('mp-efectivo').textContent = formatPeso(mp.efectivo);
+  document.getElementById('mp-transferencia').textContent = formatPeso(mp.transferencia);
+  document.getElementById('mp-mp').textContent = formatPeso(mp.mercadopago);
+  document.getElementById('mp-otras').textContent = formatPeso(mp.otras);
+
+  // Próximas reservas
+  const ahora = new Date();
+  const proximas = reservasHoy
+    .filter(r => r.hora > ahora.toTimeString().slice(0, 5))
+    .sort((a, b) => a.hora.localeCompare(b.hora))
+    .slice(0, 3);
+
+  renderPanelDueno();
+  const list = document.getElementById('proximas-list');
+  if (proximas.length === 0) {
+    list.innerHTML = '<div class="card-body"><div class="empty" style="padding:24px"><div class="empty-icon">📅</div><div class="empty-title">Sin reservas próximas</div></div></div>';
+  } else {
+    list.innerHTML = proximas.map(r => {
+      const c = STATE.canchas.find(c => c.id === r.canchaId);
+      return `<div class="reserva-item" onclick="abrirReserva()">
+        <div class="reserva-hora">${r.hora}</div>
+        <div class="reserva-info">
+          <div class="reserva-nombre">${r.nombre}</div>
+          <div class="reserva-detalle">${c?.nombre || ''} · ${r.duracion} min</div>
+        </div>
+        <div>
+          <div class="reserva-precio">${formatPeso(r.precio)}</div>
+          <div class="reserva-pago">${labelPago(r.pago)}</div>
+        </div>
+      </div>`;
+    }).join('');
+  }
+}
+
+// ═══════════════════════════════ CANCHAS ═══
+
+function renderCanchas() {
+  const grid = document.getElementById('canchasGrid');
+  const canchas = getCanchasFiltradas();
+
+  if (canchas.length === 0) {
+    grid.innerHTML = '<div style="grid-column:1/-1;text-align:center;padding:40px 20px;color:var(--text3)">Sin canchas en este predio</div>';
+    return;
+  }
+
+  grid.innerHTML = canchas.map(c => {
+    const estadoLabel = { libre: 'Libre', ocupada: 'Ocupada', proxima: 'Próxima reserva', fuera: 'Fuera de servicio' };
+    const reserva = STATE.reservas.find(r => r.canchaId === c.id && r.fecha === hoy() && (c.estado === 'ocupada' || c.estado === 'proxima'));
+
+    return `<div class="cancha-card ${c.estado}" onclick="abrirCancha(${c.id})">
+      <div>
+        <div class="cancha-status">
+          <div class="status-dot"></div>
+          ${estadoLabel[c.estado]}
+        </div>
+        <div class="cancha-nombre">${c.nombre}</div>
+        <div class="cancha-deporte">${c.deporte}</div>
+      </div>
+      <div class="cancha-info">
+        ${reserva ? `<div class="cancha-hora">${reserva.hora} · ${reserva.duracion}min</div>
+        <div class="cancha-cliente">${reserva.nombre}</div>
+        <div class="cancha-precio">${formatPeso(reserva.precio)}</div>` :
+        `<div class="cancha-precio">${formatPeso(c.precioDia)}/hs diurno</div>`}
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function abrirCancha(id) {
+  const c = STATE.canchas.find(c => c.id === id);
+  STATE.currentCancha = c;
+  document.getElementById('modal-cancha-nombre').textContent = c.nombre;
+  document.getElementById('modal-cancha-estado').textContent =
+    `${c.deporte} · Precio diurno: ${formatPeso(c.precioDia)}/hs`;
+  openModal('modal-cancha');
+}
+
+// ═══════════════════════════════ RESERVAS ═══
+
+function renderReservas() {
+  const fechaStr = formatFecha(STATE.reservasFecha);
+  document.getElementById('reservas-fecha').textContent = fechaStr;
+
+  const fechaKey = STATE.reservasFecha.toISOString().slice(0, 10);
+  const todasReservas = STATE.reservas.filter(r => r.fecha === fechaKey);
+  const canchasDelPredio = STATE.predioActivo === 0
+    ? STATE.canchas.map(c => c.id)
+    : STATE.canchas.filter(c => c.predioId === STATE.predioActivo).map(c => c.id);
+  const reservasDelDia = todasReservas
+    .filter(r => STATE.predioActivo === 0 || canchasDelPredio.includes(r.canchaId))
+    .sort((a, b) => a.hora.localeCompare(b.hora));
+
+  const list = document.getElementById('reservas-list');
+  if (reservasDelDia.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">📋</div><div class="empty-title">Sin reservas este día</div><div class="empty-sub">Tocá + para agregar una nueva reserva</div></div>';
+    return;
+  }
+
+  list.innerHTML = reservasDelDia.map(r => {
+    const c = STATE.canchas.find(c => c.id === r.canchaId);
+    return `<div class="reserva-item">
+      <div class="reserva-hora">${r.hora}</div>
+      <div class="reserva-info">
+        <div class="reserva-nombre">${r.nombre}</div>
+        <div class="reserva-detalle">${c?.nombre || ''} · ${r.duracion} min</div>
+      </div>
+      <div>
+        <div class="reserva-precio">${formatPeso(r.precio)}</div>
+        <div class="reserva-pago">${labelPago(r.pago)}</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+function cambiarDia(delta) {
+  STATE.reservasFecha = new Date(STATE.reservasFecha);
+  STATE.reservasFecha.setDate(STATE.reservasFecha.getDate() + delta);
+  renderReservas();
+}
+
+function irHoy() {
+  STATE.reservasFecha = new Date();
+  renderReservas();
+}
+
+function abrirReserva() {
+  const hoyStr = new Date().toISOString().slice(0, 10);
+  const ahoraStr = new Date().toTimeString().slice(0, 5);
+  document.getElementById('res-fecha').value = hoyStr;
+  document.getElementById('res-hora').value = ahoraStr;
+  document.getElementById('res-nombre').value = '';
+  document.getElementById('res-tel').value = '';
+
+  // Cargar canchas del predio activo
+  const canchas = STATE.predioActivo === 0
+    ? STATE.canchas
+    : STATE.canchas.filter(c => c.predioId === STATE.predioActivo);
+
+  const select = document.getElementById('res-cancha');
+  if (select) {
+    select.innerHTML = canchas.map(c => {
+      const predio = STATE.predios.find(p => p.id === c.predioId);
+      const label = STATE.predios.length > 1
+        ? `${predio?.nombre || ''} — ${c.nombre} — ${c.deporte}`
+        : `${c.nombre} — ${c.deporte}`;
+      return `<option value="${c.id}">${label}</option>`;
+    }).join('');
+  }
+
+  calcularPrecio();
+  openModal('modal-reserva');
+}
+
+function calcularPrecio() {
+  const hora = document.getElementById('res-hora')?.value || '10:00';
+  const duracion = parseInt(document.getElementById('res-duracion')?.value || 60);
+  const nocturnoDesde = STATE.config.nocturnoDesde;
+  const esNocturno = hora >= nocturnoDesde;
+
+  const c = STATE.canchas[0];
+  const precioHora = esNocturno ? c.precioNoche : c.precioDia;
+  const total = Math.round(precioHora * duracion / 60);
+
+  const display = document.getElementById('res-precio-display');
+  if (display) display.textContent = formatPeso(total);
+  return total;
+}
+
+async function guardarReserva() {
+  const nombre = document.getElementById('res-nombre').value.trim();
+  const tel = document.getElementById('res-tel').value.trim();
+  const fecha = document.getElementById('res-fecha').value;
+  const hora = document.getElementById('res-hora').value;
+  const duracion = parseInt(document.getElementById('res-duracion').value);
+  const canchaSelect = document.getElementById('res-cancha');
+  const canchaId = parseInt(canchaSelect.value) || STATE.canchas[0]?.id || 1;
+
+  if (!nombre || !fecha || !hora) { showToast('Completá todos los campos'); return; }
+
+  const precio = calcularPrecio();
+  const nueva = {
+    canchaId,
+    nombre, tel, fecha, hora, duracion, precio,
+    pago: STATE.currentPago,
+    estado: 'confirmada'
+  };
+
+  // Guardar en Firebase
+  const result = await apiPost('/reservas', nueva);
+  nueva.id = result?.id || Date.now();
+
+  STATE.reservas.push(nueva);
+  STATE.canchas.forEach(c => { c.estado = estadoCanchaDemo(c.id, STATE.reservas); });
+  updateDashboard();
+  renderCanchas();
+  renderReservas();
+  closeModal('modal-reserva');
+  showToast('Reserva confirmada ✅', 'green'); rtChkMarcar('reserva');
+}
+
+// ═══════════════════════════════ BUFFET ═══
+
+function renderProductos() {
+  const list = document.getElementById('productos-list');
+  if (STATE.productos.length === 0) {
+    list.innerHTML = '<div class="empty"><div class="empty-icon">🥤</div><div class="empty-title">Sin productos</div><div class="empty-sub">Tocá + para agregar productos al buffet</div></div>';
+    return;
+  }
+
+  list.innerHTML = STATE.productos.map(p => {
+    const enCarrito = STATE.carrito[p.id] || 0;
+    const stockBajo = p.stock <= p.alerta;
+    return `<div class="producto-item">
+      <div class="producto-emoji" onclick="abrirEditarProducto(${p.id})" style="cursor:pointer">${p.emoji}</div>
+      <div class="producto-info">
+        <div style="display:flex;align-items:center;gap:8px">
+          <div class="producto-nombre">${p.nombre}</div>
+          <div onclick="abrirEditarProducto(${p.id})" style="cursor:pointer;font-size:11px;color:var(--text3);background:var(--surf3);border-radius:6px;padding:2px 7px;flex-shrink:0">✏️</div>
+        </div>
+        <div class="producto-stock ${stockBajo ? 'low' : ''}">
+          Stock: ${p.stock} ${stockBajo ? '⚠️ Bajo' : ''}
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:flex-end;gap:8px">
+        <div class="producto-precio">${formatPeso(p.precio)}</div>
+        <div class="qty-control">
+          <div class="qty-btn" onclick="cambiarCarrito(${p.id}, -1)">−</div>
+          <div class="qty-num">${enCarrito}</div>
+          <div class="qty-btn" onclick="cambiarCarrito(${p.id}, 1)">＋</div>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+
+  updateCarrito();
+}
+
+function cambiarCarrito(productoId, delta) {
+  const p = STATE.productos.find(p => p.id === productoId);
+  if (!p) return;
+
+  const actual = STATE.carrito[productoId] || 0;
+  const nuevo = Math.max(0, Math.min(actual + delta, p.stock));
+  if (nuevo === 0) delete STATE.carrito[productoId];
+  else STATE.carrito[productoId] = nuevo;
+
+  renderProductos();
+}
+
+function updateCarrito() {
+  const total = Object.entries(STATE.carrito).reduce((s, [id, qty]) => {
+    const p = STATE.productos.find(p => p.id === parseInt(id));
+    return s + (p ? p.precio * qty : 0);
+  }, 0);
+
+  const bar = document.getElementById('carrito-bar');
+  const totalEl = document.getElementById('carrito-total');
+  if (total > 0) {
+    bar.style.display = 'flex';
+    totalEl.textContent = formatPeso(total);
+  } else {
+    bar.style.display = 'none';
+  }
+}
+
+function cobrarBuffet() {
+  const total = Object.entries(STATE.carrito).reduce((s, [id, qty]) => {
+    const p = STATE.productos.find(p => p.id === parseInt(id));
+    return s + (p ? p.precio * qty : 0);
+  }, 0);
+
+  const detalle = Object.entries(STATE.carrito).map(([id, qty]) => {
+    const p = STATE.productos.find(p => p.id === parseInt(id));
+    return `${p.nombre} x${qty}`;
+  }).join(', ');
+
+  document.getElementById('cobro-total-display').textContent = formatPeso(total);
+  document.getElementById('cobro-detalle').textContent = detalle;
+  openModal('modal-cobro-buffet');
+}
+
+async function confirmarCobroBuffet() {
+  const total = Object.entries(STATE.carrito).reduce((s, [id, qty]) => {
+    const p = STATE.productos.find(p => p.id === parseInt(id));
+    return s + (p ? p.precio * qty : 0);
+  }, 0);
+
+  // Descontar stock
+  Object.entries(STATE.carrito).forEach(([id, qty]) => {
+    const p = STATE.productos.find(p => p.id === parseInt(id));
+    if (p) p.stock = Math.max(0, p.stock - qty);
+  });
+
+  // Registrar venta
+  const venta = {
+    items: { ...STATE.carrito },
+    total,
+    pago: STATE.currentPago,
+    fecha: hoy(),
+    hora: new Date().toTimeString().slice(0, 5),
+    predioId: predioParaGuardar()
+  };
+
+  // Guardar en Firebase
+  const result = await apiPost('/ventas', venta);
+  venta.id = result?.id || Date.now();
+  STATE.ventasBuffet.push(venta);
+
+  // Guardar productos actualizados (stock)
+  await apiPost('/productos', { lista: STATE.productos });
+
+  STATE.carrito = {};
+  updateDashboard();
+  renderProductos();
+  closeModal('modal-cobro-buffet');
+  showToast('Venta registrada ✅', 'green'); rtChkMarcar('venta');
+}
+
+async function guardarProducto() {
+  const nombre = document.getElementById('prod-nombre').value.trim();
+  const precio = parseInt(document.getElementById('prod-precio').value);
+  const stock = parseInt(document.getElementById('prod-stock').value) || 0;
+  const emoji = document.getElementById('prod-emoji').value || '📦';
+  const alerta = parseInt(document.getElementById('prod-alerta').value) || 5;
+
+  if (!nombre || !precio) { showToast('Completá nombre y precio'); return; }
+
+  STATE.productos.push({ id: Date.now(), nombre, precio, stock, emoji, alerta });
+  await apiPost('/productos', { lista: STATE.productos });
+  renderProductos();
+  closeModal('modal-producto');
+  showToast('Producto agregado ✅', 'green'); rtChkMarcar('prod');
+}
+
+// ═══════════════════════════════ WHATSAPP ═══
+
+function generarResumen() {
+  const fechaHoy = hoy();
+  const todasHoy = STATE.reservas.filter(r => r.fecha === fechaHoy);
+  const reservasHoy = todasHoy.filter(r => enPredio(r, STATE.predioActivo));
+  const ventasHoyP = STATE.ventasBuffet.filter(v => v.fecha === fechaHoy && enPredio(v, STATE.predioActivo));
+  const totalGastos = featOn('gastos') ? gastosDelDia(STATE.predioActivo).reduce((a, g) => a + g.monto, 0) : 0;
+  const totalCanchas = reservasHoy.reduce((s, r) => s + r.precio, 0);
+  const totalBuffet = ventasHoyP.reduce((s, v) => s + v.total, 0);
+  const totalDia = totalCanchas + totalBuffet;
+
+  const mp = { efectivo: 0, transferencia: 0, mercadopago: 0, otras: 0 };
+  [...reservasHoy, ...ventasHoyP].forEach(item => {
+    const val = item.precio || item.total;
+    if (item.pago === 'efectivo') mp.efectivo += val;
+    else if (item.pago === 'transferencia') mp.transferencia += val;
+    else if (item.pago === 'mercadopago') mp.mercadopago += val;
+    else mp.otras += val;
+  });
+
+  const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  const ttl = STATE.predios.length > 1 ? `\n🏟️ ${STATE.predioActivo === 0 ? 'Todos los predios' : nombrePredio(STATE.predioActivo)}` : '';
+  const bloqueGastos = totalGastos > 0 ? `\n💸 Gastos: ${formatPeso(totalGastos)}\n✅ *Te queda: ${formatPeso(totalDia - totalGastos)}*` : '';
+  return `📅 *Resumen del día — ${fecha}*${ttl}
+
+⚽ Reservas: ${reservasHoy.length}
+🏟️ Ingresos canchas: ${formatPeso(totalCanchas)}
+🥤 Ventas buffet: ${formatPeso(totalBuffet)}
+
+━━━━━━━━━━━━━━
+💵 Efectivo: ${formatPeso(mp.efectivo)}
+🔄 Transferencia: ${formatPeso(mp.transferencia)}
+💙 Mercado Pago: ${formatPeso(mp.mercadopago)}
+📱 Otras billeteras: ${formatPeso(mp.otras)}
+━━━━━━━━━━━━━━
+💰 *Total: ${formatPeso(totalDia)}*${bloqueGastos}`;
+}
+
+function enviarResumenWA() {
+  const texto = generarResumen();
+  const wa = STATE.config.wa || '';
+  const url = `https://wa.me/${wa.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
+  window.open(url, '_blank');
+  closeModal('modal-resumen');
+}
+
+// ═══════════════════════════════ CONFIGURACIÓN ═══
+
+function toggleFeature(feature, value) {
+  STATE.config.features = STATE.config.features || {};
+  STATE.config.features[feature] = value;
+  aplicarFeatures();
+  apiPost('/config', STATE.config);
+  showToast(value ? 'Función activada' : 'Función desactivada');
+}
+
+function cambiarDeporte(deporte) {
+  const iconos = { futbol7: '⚽', futbol5: '⚽', futbol11: '⚽', padel: '🎾', tenis: '🎾' };
+  const nombres = { futbol7: 'Fútbol 7', futbol5: 'Fútbol 5', futbol11: 'Fútbol 11', padel: 'Pádel', tenis: 'Tenis' };
+  STATE.canchas.forEach(c => c.deporte = nombres[deporte]);
+  STATE.config.deporte = nombres[deporte]; apiPost('/config', STATE.config);
+  renderCanchas();
+  showToast(`Deporte cambiado a ${nombres[deporte]}`);
+}
+
+async function guardarConfig() {
+  STATE.config.nombre = document.getElementById('config-nombre').value || STATE.config.nombre;
+  STATE.config.wa = document.getElementById('config-wa').value;
+  STATE.config.nocturnoDesde = document.getElementById('config-nocturno').value;
+  STATE.config.precioDia = parseInt(document.getElementById('config-precio-dia').value) || STATE.config.precioDia;
+
+  // Guardar en Firebase
+  await apiPost('/config', STATE.config);
+  showToast('Configuración guardada ✅', 'green');
+}
+
+// ═══════════════════════════════ MODALES ═══
+
+function openModal(id) {
+  if (id === 'modal-resumen') {
+    document.getElementById('resumen-texto').textContent = generarResumen();
+  }
+  if (id === 'modal-perfil' && window.CURRENT_USER) {
+    const user = window.CURRENT_USER;
+    const nombre = user.displayName || user.email || 'Usuario';
+    const iniciales = nombre.split(' ').map(n => n[0]).slice(0,2).join('').toUpperCase();
+    const avatarEl = document.getElementById('perfil-avatar');
+    const nombreEl = document.getElementById('perfil-nombre');
+    const emailEl = document.getElementById('perfil-email');
+    if (avatarEl) avatarEl.textContent = iniciales;
+    if (nombreEl) nombreEl.textContent = nombre;
+    if (emailEl) emailEl.textContent = user.email || '';
+  }
+  document.getElementById(id).classList.add('open');
+}
+
+function closeModal(id) {
+  document.getElementById(id).classList.remove('open');
+}
+
+document.querySelectorAll('.modal-overlay').forEach(m => {
+  m.addEventListener('click', e => { if (e.target === m) m.classList.remove('open'); });
+});
+
+// ═══════════════════════════════ PAGO ═══
+
+function selectPago(btn, tipo) {
+  STATE.currentPago = tipo;
+  btn.closest('.pago-grid').querySelectorAll('.pago-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+}
+
+function abrirCobro() {
+  openModal('modal-reserva');
+}
+
+// ═══════════════════════════════ TOAST ═══
+
+function showToast(msg, tipo = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = `toast ${tipo}`;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ═══════════════════════════════ UTILS ═══
+
+function formatPeso(n) {
+  return '$' + Math.round(n).toLocaleString('es-AR');
+}
+
+function formatFecha(d) {
+  const hoyD = new Date();
+  const mananaD = new Date(); mananaD.setDate(hoyD.getDate() + 1);
+  const ayerD = new Date(); ayerD.setDate(hoyD.getDate() - 1);
+
+  if (d.toDateString() === hoyD.toDateString()) return 'Hoy';
+  if (d.toDateString() === mananaD.toDateString()) return 'Mañana';
+  if (d.toDateString() === ayerD.toDateString()) return 'Ayer';
+  return d.toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+}
+
+function labelPago(p) {
+  const labels = { efectivo: '💵 Efectivo', transferencia: '🔄 Transferencia', mercadopago: '💙 Mercado Pago', otra: '📱 Billetera' };
+  return labels[p] || p;
+}
+
+// ═══════════════════════════════ TAP BRAND + PIN ═══
+
+let tapCount = 0;
+let tapTimer = null;
+let pinValue = '';
+const PIN_CORRECTO = '';
+
+function tapBrand() {
+  tapCount++;
+  clearTimeout(tapTimer);
+  tapTimer = setTimeout(() => { tapCount = 0; }, 1500);
+
+  if (tapCount >= 5) {
+    tapCount = 0;
+    /* Menú oculto sin PIN: abre directo solo con la cuenta admin (lo respaldan las reglas de Firestore) */
+    if (window.rtIsAdmin && window.rtIsAdmin()) { openModal('modal-operador'); try { rtAdmClientes(); } catch (_) {} }
+  }
+}
+
+function resetPin() {
+  pinValue = '';
+  for (let i = 0; i < 4; i++) {
+    const dot = document.getElementById('pd-' + i);
+    if (dot) { dot.classList.remove('filled', 'error'); }
+  }
+}
+
+function pinKey(num) {
+  if (pinValue.length >= 4) return;
+  pinValue += String(num);
+  const dot = document.getElementById('pd-' + (pinValue.length - 1));
+  if (dot) dot.classList.add('filled');
+
+  if (pinValue.length === 4) {
+    setTimeout(() => {
+      if ((window.rtIsAdmin&&window.rtIsAdmin())) {
+        closeModal('modal-pin');
+        resetPin();
+        setTimeout(() => openModal('modal-operador'), 200);
+      } else {
+        for (let i = 0; i < 4; i++) {
+          const d = document.getElementById('pd-' + i);
+          if (d) { d.classList.remove('filled'); d.classList.add('error'); }
+        }
+        setTimeout(() => { resetPin(); }, 700);
+        showToast('Código incorrecto');
+      }
+    }, 150);
+  }
+}
+
+function pinDel() {
+  if (pinValue.length === 0) return;
+  const dot = document.getElementById('pd-' + (pinValue.length - 1));
+  if (dot) dot.classList.remove('filled', 'error');
+  pinValue = pinValue.slice(0, -1);
+}
+
+// ═══════════════════════════════ CANCHAS PAQUETES ═══
+
+function selectCanchas(btn, cantidad) {
+  document.querySelectorAll('.canchas-pkg').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+
+  const deporte = document.getElementById('op-deporte')?.value || 'futbol7';
+  const nombres = { futbol7: 'Fútbol 7', futbol5: 'Fútbol 5', futbol11: 'Fútbol 11', padel: 'Pádel', tenis: 'Tenis' };
+  const nombreDeporte = nombres[deporte] || 'Deporte';
+  const precioDia = STATE.config.precioDia || 15000;
+  const precioNoche = Math.round(precioDia * 1.33);
+
+  STATE.config.canchasPorPredio = cantidad;
+  generarCanchas(STATE.predios, cantidad, nombreDeporte, precioDia, precioNoche);
+  guardarConfig();
+  showToast(`${cantidad} canchas por predio · ${STATE.predios.length} predio${STATE.predios.length > 1 ? 's' : ''}`);
+}
+
+// ═══════════════════════════════ LOGIN GOOGLE ═══
+
+async function doLoginGoogle() {
+  try {
+    await fbAuth.signInWithPopup(fbProvider);
+  } catch (err) {
+    if (err.code !== 'auth/popup-closed-by-user') {
+      showToast('Error al iniciar sesión con Google');
+      console.error(err);
+    }
+  }
+}
+
+// ═══════════════════════════════ EDITAR / ELIMINAR PRODUCTO ═══
+
+function abrirEditarProducto(id) {
+  const p = STATE.productos.find(p => p.id === id);
+  if (!p) return;
+
+  document.getElementById('edit-prod-id').value = id;
+  document.getElementById('edit-prod-title').textContent = p.nombre;
+  document.getElementById('edit-prod-nombre').value = p.nombre;
+  document.getElementById('edit-prod-precio').value = p.precio;
+  document.getElementById('edit-prod-stock').value = p.stock;
+  document.getElementById('edit-prod-emoji').value = p.emoji;
+  document.getElementById('edit-prod-alerta').value = p.alerta;
+
+  openModal('modal-editar-producto');
+}
+
+async function guardarEdicionProducto() {
+  const id = parseInt(document.getElementById('edit-prod-id').value);
+  const p = STATE.productos.find(p => p.id === id);
+  if (!p) return;
+
+  p.nombre = document.getElementById('edit-prod-nombre').value.trim() || p.nombre;
+  p.precio = parseInt(document.getElementById('edit-prod-precio').value) || p.precio;
+  p.stock = parseInt(document.getElementById('edit-prod-stock').value) || 0;
+  p.emoji = document.getElementById('edit-prod-emoji').value || p.emoji;
+  p.alerta = parseInt(document.getElementById('edit-prod-alerta').value) || p.alerta;
+
+  await apiPost('/productos', { lista: STATE.productos });
+  renderProductos();
+  closeModal('modal-editar-producto');
+  showToast('Producto actualizado ✅', 'green');
+}
+
+function eliminarProducto() {
+  const id = parseInt(document.getElementById('edit-prod-id').value);
+  const p = STATE.productos.find(p => p.id === id);
+  if (!p) return;
+
+  if (!confirm(`¿Eliminar "${p.nombre}"?`)) return;
+
+  STATE.productos = STATE.productos.filter(p => p.id !== id);
+  delete STATE.carrito[id];
+
+  renderProductos();
+  closeModal('modal-editar-producto');
+  showToast('Producto eliminado');
+}
+
+// ═══════════════════════════════ PREDIOS ═══
+
+function selectPredio(btn, cantidad) {
+  document.querySelectorAll('.predio-pkg').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  STATE.config.cantPredios = cantidad;
+
+  // Generar array de predios
+  const prediosActuales = STATE.predios.length;
+  if (cantidad > prediosActuales) {
+    for (let i = prediosActuales + 1; i <= cantidad; i++) {
+      STATE.predios.push({ id: i, nombre: `Predio ${i}`, direccion: '' });
+    }
+  } else {
+    STATE.predios = STATE.predios.slice(0, cantidad);
+    if (STATE.predioActivo > cantidad) STATE.predioActivo = 1;
+  }
+
+  // Regenerar canchas con la nueva cantidad de predios
+  const deporte = document.getElementById('op-deporte')?.value || 'futbol7';
+  const nombres = { futbol7: 'Fútbol 7', futbol5: 'Fútbol 5', futbol11: 'Fútbol 11', padel: 'Pádel', tenis: 'Tenis' };
+  const canchasPorPredio = STATE.config.canchasPorPredio || 2;
+  const precioDia = STATE.config.precioDia || 15000;
+  generarCanchas(STATE.predios, canchasPorPredio, nombres[deporte], precioDia, Math.round(precioDia * 1.33));
+
+  guardarConfig();
+  renderNombresPredios();
+  showToast(`${cantidad} predio${cantidad > 1 ? 's' : ''} · ${canchasPorPredio} canchas c/u`);
+}
+
+
+
+// ═══════════════════════════════ PREDIOS ═══
+
+function renderSelectorPredios(containerId, incluirTodos = false) {
+  const el = document.getElementById(containerId);
+  if (!el) return;
+
+  // Solo mostrar selector si hay más de un predio
+  if (STATE.predios.length <= 1) {
+    el.style.display = 'none';
+    return;
+  }
+
+  el.style.display = 'flex';
+  let html = '';
+
+  STATE.predios.forEach(p => {
+    const activo = STATE.predioActivo === p.id;
+    html += `<div class="predio-tab ${activo ? 'active' : ''}" onclick="cambiarPredio(${p.id}, '${containerId}')">${p.nombre}</div>`;
+  });
+
+  if (incluirTodos) {
+    const activo = STATE.predioActivo === 0;
+    html += `<div class="predio-tab ${activo ? 'todos active' : ''}" onclick="cambiarPredio(0, '${containerId}')">${rtPlus() ? '📊 Dueño' : '🔒 Dueño'}</div>`;
+  }
+
+  el.innerHTML = html;
+}
+
+function cambiarPredio(predioId, containerId) {
+  if (predioId === 0 && !rtPlus()) { rtDuenoBloqueado(); return; }
+  STATE.predioActivo = predioId;
+
+  // Actualizar todos los selectores
+  ['dash-predio-selector', 'canchas-predio-selector', 'reservas-predio-selector'].forEach(id => {
+    const el = document.getElementById(id);
+    if (!el) return;
+    el.querySelectorAll('.predio-tab').forEach(tab => {
+      tab.classList.remove('active', 'todos');
+      const tabId = parseInt(tab.getAttribute('onclick').match(/\d+/)?.[0]);
+      if (tabId === predioId) {
+        tab.classList.add('active');
+        if (predioId === 0) tab.classList.add('todos');
+      }
+    });
+  });
+
+  updateDashboard();
+  renderCanchas();
+  renderReservas();
+  try { actualizarVistaCaja(); renderHistorialCierres(); } catch (_) {}
+}
+
+function getCanchasFiltradas() {
+  if (STATE.predioActivo === 0) return STATE.canchas;
+  return STATE.canchas.filter(c => c.predioId === STATE.predioActivo);
+}
+
+function getReservasFiltradas(fecha) {
+  const fechaStr = fecha || hoy();
+  const reservas = STATE.reservas.filter(r => r.fecha === fechaStr);
+  if (STATE.predioActivo === 0) return reservas;
+  const canchasDelPredio = STATE.canchas
+    .filter(c => c.predioId === STATE.predioActivo)
+    .map(c => c.id);
+  return reservas.filter(r => canchasDelPredio.includes(r.canchaId));
+}
+
+function generarCanchas(predios, canchasPorPredio, deporte, precioDia, precioNoche) {
+  const nuevasCanchas = [];
+  let canchaId = 1;
+
+  predios.forEach(predio => {
+    for (let i = 1; i <= canchasPorPredio; i++) {
+      nuevasCanchas.push({
+        id: canchaId++,
+        predioId: predio.id,
+        nombre: `Cancha ${i}`,
+        deporte: deporte || 'Fútbol 7',
+        estado: 'libre',
+        precioDia: precioDia || 15000,
+        precioNoche: precioNoche || 20000
+      });
+    }
+  });
+
+  STATE.canchas = nuevasCanchas;
+  renderCanchas();
+  renderSelectorPredios('dash-predio-selector', true);
+  renderSelectorPredios('canchas-predio-selector', false);
+  renderSelectorPredios('reservas-predio-selector', false);
+}
+
+// ═══════════════════════════════ CIERRE DE CAJA ═══
+
+let TIPO_CIERRE_PENDIENTE = null;
+
+function confirmarCierre(tipo) {
+  TIPO_CIERRE_PENDIENTE = tipo;
+  const esFinal = tipo === 'final';
+
+  document.getElementById('confirm-icon').textContent = esFinal ? '🔐' : '🔒';
+  document.getElementById('confirm-title').textContent = esFinal ? 'Cierre final del día' : 'Cierre parcial de caja';
+  document.getElementById('confirm-sub').textContent = esFinal
+    ? 'Se enviará el resumen por WhatsApp, se registrará el cierre completo y se descargará el backup del día.'
+    : 'Se registrará el estado actual de caja y se enviará el resumen parcial por WhatsApp. El sistema sigue operativo.';
+
+  document.getElementById('confirm-cierre').classList.add('open');
+}
+
+async function ejecutarCierre() {
+  document.getElementById('confirm-cierre').classList.remove('open');
+  const tipo = TIPO_CIERRE_PENDIENTE;
+  const ahora = new Date();
+  const horaStr = ahora.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' });
+  const fechaStr = hoy();
+  const esFinal = tipo === 'final';
+
+  showToast('Procesando cierre...');
+
+  // Calcular totales
+  const totales = calcularTotalesDia();
+
+  // Armar objeto de cierre
+  const cierre = {
+    tipo,
+    fecha: fechaStr,
+    hora: horaStr,
+    timestamp: ahora.toISOString(),
+    empleado: window.CURRENT_USER?.displayName || 'Empleado',
+    totales,
+    predioId: STATE.predioActivo === 0 ? 0 : STATE.predioActivo,
+    reservas: STATE.reservas.filter(r => r.fecha === fechaStr && enPredio(r, STATE.predioActivo)),
+    ventas: STATE.ventasBuffet.filter(v => v.fecha === fechaStr && enPredio(v, STATE.predioActivo)),
+    gastos: featOn('gastos') ? gastosDelDia(STATE.predioActivo) : [],
+    productos: STATE.productos
+  };
+
+  // Guardar en Firestore
+  await apiPost('/cierres', cierre);
+
+  // Agregar al historial local
+  STATE.historialCierres = STATE.historialCierres || [];
+  STATE.historialCierres.push(cierre);
+  renderHistorialCierres();
+
+  // Enviar resumen por WhatsApp
+  enviarResumenCierre(cierre);
+
+  // Si es cierre final, hacer backup
+  if (esFinal) {
+    await hacerBackup(cierre);
+    showToast('Cierre final completado ✅', 'green'); rtChkMarcar('cierre');
+  } else {
+    showToast('Cierre parcial registrado ✅', 'green'); rtChkMarcar('cierre');
+  }
+
+  // Actualizar vista de caja
+  actualizarVistaCaja();
+}
+
+function calcularTotalesDia() {
+  const fechaStr = hoy();
+  const pid = STATE.predioActivo;
+  const reservasHoy = STATE.reservas.filter(r => r.fecha === fechaStr && enPredio(r, pid));
+  const ventasHoy = STATE.ventasBuffet.filter(v => v.fecha === fechaStr && enPredio(v, pid));
+  const gastos = featOn('gastos') ? gastosDelDia(pid).reduce((s, g) => s + g.monto, 0) : 0;
+
+  const alquileres = reservasHoy.reduce((s, r) => s + r.precio, 0);
+  const buffet = ventasHoy.reduce((s, v) => s + v.total, 0);
+  const total = alquileres + buffet;
+
+  const mp = { efectivo: 0, transferencia: 0, mercadopago: 0, otras: 0 };
+  [...reservasHoy, ...ventasHoy].forEach(item => {
+    const val = item.precio || item.total || 0;
+    if (item.pago === 'efectivo') mp.efectivo += val;
+    else if (item.pago === 'transferencia') mp.transferencia += val;
+    else if (item.pago === 'mercadopago') mp.mercadopago += val;
+    else mp.otras += val;
+  });
+
+  return { alquileres, buffet, total, mp, cantReservas: reservasHoy.length, gastos, neto: total - gastos };
+}
+
+function actualizarVistaCaja() {
+  const t = calcularTotalesDia();
+  document.getElementById('caja-alquileres').textContent = formatPeso(t.alquileres);
+  document.getElementById('caja-buffet-val').textContent = formatPeso(t.buffet);
+  document.getElementById('caja-total-dia').textContent = formatPeso(t.total);
+  document.getElementById('caja-mp-efectivo').textContent = formatPeso(t.mp.efectivo);
+  document.getElementById('caja-mp-trans').textContent = formatPeso(t.mp.transferencia);
+  document.getElementById('caja-mp-mp').textContent = formatPeso(t.mp.mercadopago);
+  document.getElementById('caja-mp-otras').textContent = formatPeso(t.mp.otras);
+  const gOn = featOn('gastos');
+  ['caja-gastos-row', 'caja-neto-row'].forEach(i => { const e = document.getElementById(i); if (e) e.style.display = (gOn && t.gastos > 0) ? '' : 'none'; });
+  const eg = document.getElementById('caja-gastos-val'); if (eg) eg.textContent = '-' + formatPeso(t.gastos);
+  const en = document.getElementById('caja-neto-val'); if (en) en.textContent = formatPeso(t.neto);
+  const lg = document.getElementById('gastos-lista');
+  if (lg) {
+    const gs = gastosDelDia(STATE.predioActivo);
+    lg.innerHTML = gs.length ? gs.slice().reverse().map(g => `<div class="card-row" style="align-items:center"><div><div style="font-size:14px;font-weight:600">${(g.concepto || '').replace(/</g, '&lt;')}</div><div style="color:var(--text2);font-size:12px">${g.hora || ''}${g.proveedor ? ' · ' + g.proveedor.replace(/</g, '&lt;') : ''}</div></div><div style="display:flex;align-items:center;gap:8px"><span class="caja-val" style="color:var(--red)">-${formatPeso(g.monto)}</span><button class="btn btn-secondary btn-sm" onclick="borrarGasto('${g.id}')" style="padding:2px 8px">✕</button></div></div>`).join('') : '<div style="color:var(--text2);font-size:13px;text-align:center;padding:10px">Todavía no cargaste gastos hoy</div>';
+  }
+}
+
+function renderHistorialCierres() {
+  const lista = (STATE.historialCierres || []).filter(c => STATE.predioActivo === 0 || (c.predioId === undefined ? 1 : c.predioId) === STATE.predioActivo || c.predioId === 0);
+  const el = document.getElementById('historial-cierres');
+  if (!el) return;
+
+  if (lista.length === 0) {
+    el.innerHTML = '<div class="card-body"><div class="empty" style="padding:20px"><div class="empty-icon">📋</div><div class="empty-title">Sin cierres registrados</div></div></div>';
+    return;
+  }
+
+  el.innerHTML = '<div class="card-body">' + lista.slice().reverse().map(c => `
+    <div class="historial-item">
+      <div class="historial-header">
+        <span class="historial-hora">🕐 ${c.hora}</span>
+        <span class="historial-tipo" style="color:${c.tipo === 'final' ? 'var(--red)' : 'var(--amber)'}">
+          ${c.tipo === 'final' ? '🔐 Final' : '🔒 Parcial'}
+        </span>
+      </div>
+      <div class="historial-row"><span>Por</span><strong>${c.empleado}</strong></div>
+      <div class="historial-row"><span>Alquileres</span><strong>${formatPeso(c.totales.alquileres)}</strong></div>
+      <div class="historial-row"><span>Buffet</span><strong>${formatPeso(c.totales.buffet)}</strong></div>
+      <div class="historial-row"><span>Reservas</span><strong>${c.totales.cantReservas}</strong></div>
+      <div class="historial-row" style="margin-top:6px;padding-top:6px;border-top:1px solid var(--border)">
+        <span style="font-weight:700">Total</span>
+        <strong style="color:var(--green)">${formatPeso(c.totales.total)}</strong>
+      </div>
+    </div>
+  `).join('') + '</div>';
+}
+
+function enviarResumenCierre(cierre) {
+  const t = cierre.totales;
+  const esFinal = cierre.tipo === 'final';
+  const fecha = new Date().toLocaleDateString('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+  const texto = `${esFinal ? '🔐' : '🔒'} *Cierre ${esFinal ? 'final' : 'parcial'} de caja*
+📅 ${fecha} — ${cierre.hora}
+👤 ${cierre.empleado}${STATE.predios.length > 1 ? '\n🏟️ ' + (cierre.predioId ? nombrePredio(cierre.predioId) : 'Todos los predios') : ''}
+
+⚽ Alquileres: ${formatPeso(t.alquileres)}
+🥤 Buffet: ${formatPeso(t.buffet)}
+
+💵 Efectivo: ${formatPeso(t.mp.efectivo)}
+🔄 Transferencia: ${formatPeso(t.mp.transferencia)}
+💙 Mercado Pago: ${formatPeso(t.mp.mercadopago)}
+📱 Otras billeteras: ${formatPeso(t.mp.otras)}
+
+━━━━━━━━━━━━━━
+💰 *Total: ${formatPeso(t.total)}*
+📋 Reservas: ${t.cantReservas}${t.gastos > 0 ? `\n💸 Gastos: ${formatPeso(t.gastos)}\n✅ *Te queda: ${formatPeso(t.neto)}*` : ''}`;
+
+  const wa = STATE.config.wa || '';
+  const url = `https://wa.me/${wa.replace(/\D/g, '')}?text=${encodeURIComponent(texto)}`;
+  window.open(url, '_blank');
+}
+
+async function hacerBackup(cierre) {
+  const fechaStr = hoy();
+  const backup = {
+    version: '1.0',
+    fecha: fechaStr,
+    generadoEn: new Date().toISOString(),
+    complejo: STATE.config.nombre,
+    state: {
+      canchas: STATE.canchas,
+      reservas: STATE.reservas.filter(r => r.fecha === fechaStr),
+      ventasBuffet: STATE.ventasBuffet.filter(v => v.fecha === fechaStr),
+      productos: STATE.productos,
+      historialCierres: STATE.historialCierres || [],
+      config: STATE.config
+    },
+    cierre
+  };
+
+  // Guardar en Firestore como backup
+  await apiPost('/backup', { fecha: fechaStr, data: backup });
+
+  // Descargar en el celular como JSON
+  const blob = new Blob([JSON.stringify(backup, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `pelotear-backup-${fechaStr}.json`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+// ═══════════════════════════════ INICIO ═══
+
+// Mostrar/ocultar FAB según página inicial
+document.getElementById('fab-btn').style.display = 'none';
+window.APP_INITIALIZED = false;
+
+// Setear fecha por defecto en reserva
+window.addEventListener('load', () => {
+  const fechaInput = document.getElementById('res-fecha');
+  if (fechaInput) fechaInput.value = hoy();
+});
+</script>
+
+<!-- Firebase SDK compat — va al final para que el script principal ya esté cargado -->
+<script src="firebase-simulado.js"></script>
+
+
+<script>
+  const firebaseConfig = {
+    apiKey: "AIzaSyCEMzRkk0LEeV4obPUHPvnBhaBM95ZEnCs",
+    authDomain: "pelotear-1f37e.firebaseapp.com",
+    projectId: "pelotear-1f37e",
+    storageBucket: "pelotear-1f37e.firebasestorage.app",
+    messagingSenderId: "822223841367",
+    appId: "1:822223841367:web:f23b1953bfed3d0ef05b12"
+  };
+
+  firebase.initializeApp(firebaseConfig);
+  var fbAuth = firebase.auth();
+  var fbProvider = (window.rtProv||function(p){return p})(new firebase.auth.GoogleAuthProvider());
+
+  fbAuth.onAuthStateChanged(function(user) {
+    if (user) {
+      window.CURRENT_USER = user;
+      var nombre = user.displayName || 'Usuario';
+      var iniciales = nombre.split(' ').map(function(n){ return n[0]; }).slice(0,2).join('').toUpperCase();
+      document.querySelectorAll('.avatar').forEach(function(a){ a.textContent = iniciales; });
+      document.getElementById('loginScreen').style.display = 'none';
+      document.getElementById('app').style.display = 'block';
+      rtRegistro(user);
+      if (!window.APP_INITIALIZED) {
+        window.APP_INITIALIZED = true;
+        initApp();
+      }
+    } else {
+      window.CURRENT_USER = null;
+      window.APP_INITIALIZED = false;
+      document.getElementById('loginScreen').style.display = 'flex';
+      document.getElementById('app').style.display = 'none';
+    }
+  });
+
+  // P5: Log de errores en Firestore
+  var dbPelotear = firebase.firestore();
+  try { dbPelotear.enablePersistence({ synchronizeTabs: true }).catch(function () {}); } catch (_) {}
+  function logError(origen, mensaje, extra) {
+    try {
+      dbPelotear.collection('errores').add({
+        origen, mensaje,
+        extra: extra ? JSON.stringify(extra) : null,
+        app: 'pelotear',
+        ts: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch(e) { console.error('logError falló:', e.message); }
+  }
+
+
+  /* ══ REGISTRO + PRUEBA GRATIS 14 DÍAS ══
+     demoHasta = fin de la prueba; null = cliente real (lo pasa el admin con un botón); sin campo = cuenta nueva o anterior: la prueba arranca hoy. */
+  var RT_ADMIN_MAIL = 'rgaraventa@gmail.com';
+  function rtSoyAdmin(u) { return !!(u && u.email === RT_ADMIN_MAIL && u.emailVerified) || !!(window.rtIsAdmin && window.rtIsAdmin()); }
+  /* ── Tus primeros pasos: 4 pasos que se tildan solos, solo durante la prueba gratis. Se guarda en este celular; no toca datos. ── */
+  var rtEnPrueba = false;
+  function rtChkClave() { return 'rt_chk_' + ((window.CURRENT_USER && window.CURRENT_USER.uid) || 'x'); }
+  function rtChkLeer() { try { return JSON.parse(localStorage.getItem(rtChkClave()) || '{}') || {}; } catch (_) { return {}; } }
+  function rtChkGuardar(o) { try { localStorage.setItem(rtChkClave(), JSON.stringify(o)); } catch (_) {} }
+  function rtChkVisible() {
+    if (!window.CURRENT_USER) return false;
+    if (rtChkLeer().fin) return false;
+    return rtEnPrueba || !!(window.rtIsAdmin && window.rtIsAdmin());
+  }
+  function rtIrPag(i) { var b = document.querySelectorAll('.nav-btn')[i]; var id = ['dashboard', 'canchas', 'reservas', 'buffet', 'caja', 'mas'][i]; showPage(id, b); }
+  var RT_PASOS = [
+    { k: 'reserva', t: 'Cargá tu primera reserva en «Reservas»',  ir: function () { rtIrPag(2); } },
+    { k: 'prod',    t: 'Cargá un producto en «Buffet»',            ir: function () { rtIrPag(3); } },
+    { k: 'venta',   t: 'Cobrá un consumo del buffet',              ir: function () { rtIrPag(3); } },
+    { k: 'cierre',  t: 'Probá un «Cierre parcial» en «Caja»',      ir: function () { rtIrPag(4); } }
+  ];
+  function rtChkMarcar(k) { try { if (!rtChkVisible()) return; var o = rtChkLeer(); if (o[k]) return; o[k] = 1; rtChkGuardar(o); rtChkPintar(); } catch (_) {} }
+  function rtChkPintar() {
+    var box = document.getElementById('rtChecklist'); if (!box) return;
+    try {
+      if (!rtChkVisible()) { box.innerHTML = ''; return; }
+      var o = rtChkLeer(), hechos = RT_PASOS.filter(function (p) { return o[p.k]; }).length;
+      if (hechos === RT_PASOS.length) { o.fin = 1; rtChkGuardar(o); box.innerHTML = ''; showToast('🎉 ¡Listo! Ya sabés lo básico de PeloteAR', 'green'); return; }
+      box.innerHTML = '<div class="rt-chk"><div class="tt"><span>🚀 Tus primeros pasos (' + hechos + ' de ' + RT_PASOS.length + ')</span><button type="button" onclick="rtChkOcultar()">Ocultar</button></div><div class="barra"><i style="width:' + Math.round(hechos * 100 / RT_PASOS.length) + '%"></i></div>'
+        + RT_PASOS.map(function (p, i) { return '<button type="button" class="paso' + (o[p.k] ? ' ok' : '') + '" onclick="rtChkIr(' + i + ')"><span class="ck">' + (o[p.k] ? '✓' : '') + '</span><span>' + p.t + '</span></button>'; }).join('') + '</div>';
+    } catch (_) { box.innerHTML = ''; }
+  }
+  function rtChkIr(i) { var p = RT_PASOS[i]; if (p && !rtChkLeer()[p.k]) p.ir(); }
+  function rtChkOcultar() { var o = rtChkLeer(); o.fin = 1; rtChkGuardar(o); var b = document.getElementById('rtChecklist'); if (b) b.innerHTML = ''; }
+  window.rtChkMarcar = rtChkMarcar; window.rtChkPintar = rtChkPintar; window.rtChkIr = rtChkIr; window.rtChkOcultar = rtChkOcultar;
+  function rtDemoCartel(dias) {
+    rtEnPrueba = true; rtChkPintar();
+    if (document.getElementById('rtDemoCartel')) { document.getElementById('rtDemoCartel').remove(); }
+    var urgente = dias <= 3, b = document.createElement('a');
+    b.id = 'rtDemoCartel'; b.href = 'https://wa.me/5491136547592?text=' + encodeURIComponent('Hola RavenTechs, quiero activar mi cuenta de PeloteAR'); b.target = '_blank';
+    b.textContent = '🎓 Prueba gratis: ' + (dias === 1 ? 'te queda 1 día' : 'te quedan ' + dias + ' días') + ' · Activar mi cuenta';
+    b.style.cssText = 'position:fixed;top:calc(env(safe-area-inset-top,0px) + 6px);left:50%;transform:translateX(-50%);z-index:9000;padding:5px 14px;border-radius:99px;font:600 12px system-ui,sans-serif;text-decoration:none;color:#fff;white-space:nowrap;background:' + (urgente ? '#dc2626' : '#2563eb') + (urgente ? ';animation:rtDemoBlink 1.2s infinite' : '');
+    if (!document.getElementById('rtDemoSt')) { var st = document.createElement('style'); st.id = 'rtDemoSt'; st.textContent = '@keyframes rtDemoBlink{50%{opacity:.55}}'; document.head.appendChild(st); }
+    document.body.appendChild(b);
+  }
+  function rtDemoVencida() {
+    if (document.getElementById('rtDemoLock')) return;
+    var d = document.createElement('div'); d.id = 'rtDemoLock';
+    d.style.cssText = 'position:fixed;inset:0;z-index:99999;display:flex;align-items:center;justify-content:center;flex-direction:column;padding:24px;text-align:center;font-family:system-ui,sans-serif;background:#0b0f14;color:#fff';
+    d.innerHTML = '<div style="font-size:56px;margin-bottom:12px">🔒</div><h2 style="margin-bottom:12px;">Terminó tu prueba gratis</h2><p style="color:#9aa;margin-bottom:20px;max-width:320px;line-height:1.6">Tus 14 días de prueba terminaron. Tus datos están guardados y no se perdió nada. Activá tu cuenta para seguir usando PeloteAR.</p><a href="https://wa.me/5491136547592?text=' + encodeURIComponent('Hola RavenTechs, quiero activar mi cuenta de PeloteAR') + '" target="_blank" style="background:#25D366;color:#fff;padding:12px 24px;border-radius:8px;text-decoration:none;font-weight:700;margin-bottom:12px;">Activar mi cuenta por WhatsApp</a><button id="rtDemoOut" style="background:none;border:1px solid #556;border-radius:8px;padding:10px 18px;color:#9aa;cursor:pointer;">Cerrar sesión</button>';
+    document.body.appendChild(d);
+    document.getElementById('rtDemoOut').onclick = function () { fbAuth.signOut().then(function () { location.reload(); }).catch(function () { location.reload(); }); };
+  }
+  async function rtRegistro(user) {
+    try {
+      var ru = dbPelotear.collection('usuarios').doc(user.uid);
+      var rs = await ru.get(), rd = rs.exists ? rs.data() : {};
+      var base = { email: user.email || '', nombre: user.displayName || '', alta: (user.metadata && user.metadata.creationTime) || '', ultimoAcceso: firebase.firestore.FieldValue.serverTimestamp(), app: 'PeloteAR' };
+      var dm = (rd.demoHasta === undefined) ? undefined : (rd.demoHasta === null ? null : (rd.demoHasta.toMillis ? rd.demoHasta.toMillis() : null));
+      if (dm === undefined && !rtSoyAdmin(user)) {
+        var h = firebase.firestore.Timestamp.fromMillis(Date.now() + 14 * 86400000);
+        try { await ru.set(Object.assign({}, base, { demoHasta: h }), { merge: true }); dm = h.toMillis(); } catch (_) { dm = null; }
+      } else {
+        ru.set(base, { merge: true }).catch(function () {});
+      }
+      window.RT_PLUS = rd.panelDueno === true;
+      try { refrescarSelectoresPredios(); updateDashboard(); } catch (_) {}
+      if (!rtSoyAdmin(user) && dm) {
+        var dias = Math.ceil((dm - Date.now()) / 86400000);
+        if (dias <= 0) rtDemoVencida(); else rtDemoCartel(dias);
+      }
+    } catch (e) { console.warn('registro', e && e.message); }
+  }
+
+  /* Menú admin: clientes y prueba gratis (solo botones). Las reglas ya limitan esto a la cuenta admin. */
+  async function rtAdmClientes() {
+    var cont = document.getElementById('rtAdmClientes'); if (!cont) return;
+    try {
+      var snap = await dbPelotear.collection('usuarios').get(); var ahora = Date.now(); var h = '';
+      snap.docs.forEach(function (d) {
+        var u = d.data(); if (u.app && u.app !== 'PeloteAR') return;
+        var est, col;
+        if (u.demoHasta === null) { est = '✅ Cliente'; col = '#27ae60'; }
+        else if (u.demoHasta && u.demoHasta.toMillis) { var r = u.demoHasta.toMillis() - ahora; if (r > 0) { est = '🎓 Prueba: ' + Math.ceil(r / 86400000) + ' d'; col = '#e6a100'; } else { est = '🔒 Vencida'; col = '#e74c3c'; } }
+        else { est = '🕓 Sin fecha (arranca al ingresar)'; col = '#888'; }
+        var em = (u.email || d.id).replace(/</g, '&lt;');
+        h += '<div style="border:1px solid #4443;border-radius:10px;padding:8px;margin-bottom:6px"><div style="font-weight:600;word-break:break-all">' + em + '</div><div style="color:' + col + ';margin:2px 0 6px">' + est + '</div>'
+          + '<button onclick="rtAdmSet(\'' + d.id + '\',\'cliente\')" style="padding:6px 10px;border-radius:8px;border:1px solid #27ae60;background:#27ae6022;color:#27ae60;margin-right:4px">✅ Pasar a cliente</button>'
+          + '<button onclick="rtAdmSet(\'' + d.id + '\',7)" style="padding:6px 10px;border-radius:8px;border:1px solid #2563eb;background:#2563eb22;color:#60a5fa;margin-right:4px">+7 días</button>'
+          + '<button onclick="rtAdmSet(\'' + d.id + '\',30)" style="padding:6px 10px;border-radius:8px;border:1px solid #2563eb;background:#2563eb22;color:#60a5fa">+30 días</button>'
+          + '<div style="margin-top:6px"><button onclick="rtAdmPlus(\'' + d.id + '\',' + (u.panelDueno === true ? 'false' : 'true') + ')" style="padding:6px 10px;border-radius:8px;border:1px solid #f5a623;background:#f5a62322;color:#f5a623">' + (u.panelDueno === true ? '⭐ Panel dueño ACTIVO · quitar' : '⭐ Activar Panel dueño') + '</button></div></div>';
+      });
+      cont.innerHTML = h || 'No hay clientes registrados todavía.';
+    } catch (e) { cont.textContent = 'No se pudo cargar la lista.'; }
+  }
+  window.rtAdmSet = async function (uid, acc) {
+    try {
+      var ref = dbPelotear.collection('usuarios').doc(uid);
+      if (acc === 'cliente') { if (!confirm('¿Pasar este complejo a cliente real?')) return; await ref.update({ demoHasta: null }); showToast('Cliente activado'); }
+      else { var sn = await ref.get(); var u = sn.data() || {}; var base = (u.demoHasta && u.demoHasta.toMillis) ? Math.max(u.demoHasta.toMillis(), Date.now()) : Date.now();
+        await ref.update({ demoHasta: firebase.firestore.Timestamp.fromMillis(base + acc * 86400000) }); showToast('Prueba extendida ' + acc + ' días'); }
+      rtAdmClientes();
+    } catch (e) { showToast('No se pudo actualizar'); }
+  };
+  window.rtAdmPlus = async function (uid, on) {
+    try { await dbPelotear.collection('usuarios').doc(uid).update({ panelDueno: on }); showToast(on ? 'Panel del dueño activado' : 'Panel del dueño quitado'); rtAdmClientes(); }
+    catch (e) { showToast('No se pudo actualizar'); }
+  };
+  window.rtAdmClientes = rtAdmClientes;
+  try { var _ub = localStorage.getItem('pelotear-ultimo-backup'); if (_ub) setTimeout(function () { var e = document.getElementById('ultimoBackup'); if (e) e.textContent = _ub; }, 500); } catch (_) {}
+
+  /* ══ MODO PRÁCTICA: reservas y ventas de ejemplo marcadas _demo:true. Nunca toca datos reales. ══ */
+  window.cargarPractica = async function () {
+    var r = _pRef(); var M = document.getElementById('practicaMsg'); if (!r) { showToast('Iniciá sesión primero'); return; }
+    try {
+      var fh = hoy(), man = (function () { var d = new Date(); d.setDate(d.getDate() + 1); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); })();
+      var cn = STATE.canchas.map(function (c) { return c.id; }); var c1 = cn[0] || 1, c2 = cn[1] || c1;
+      var res = [
+        [c1, 'Lucas Martínez', '08:00', 60, 15000, 'efectivo', fh], [c2, 'Grupo de Rodrigo', '09:00', 90, 22500, 'mercadopago', fh],
+        [c1, 'Diego Fernández', '10:00', 60, 15000, 'transferencia', fh], [c2, 'Equipo Los Pibes', '11:30', 60, 15000, 'efectivo', fh],
+        [c1, 'Sebastián Torres', '14:00', 90, 22500, 'efectivo', fh], [c2, 'Pablo y amigos', '16:00', 60, 15000, 'mercadopago', fh],
+        [c1, 'Matías Gómez', '20:00', 60, 20000, 'efectivo', fh], [c2, 'Gastón Pérez', '21:00', 90, 30000, 'transferencia', fh],
+        [c1, 'Los Cracks FC', '19:00', 60, 20000, 'efectivo', man], [c2, 'Torneo de la oficina', '21:00', 90, 30000, 'transferencia', man]];
+      var vent = [[3500, 'efectivo', '09:15'], [2400, 'mercadopago', '10:30'], [1800, 'efectivo', '11:45'], [4200, 'efectivo', '14:20'], [2000, 'transferencia', '16:10']];
+      var b = dbPelotear.batch();
+      res.forEach(function (x, i) { var o = { canchaId: x[0], nombre: x[1], tel: '1155' + (100000 + i * 1111), fecha: x[6], hora: x[2], duracion: x[3], precio: x[4], pago: x[5], estado: 'confirmada', _demo: true }; b.set(r.collection('reservas').doc('demo_r' + i), o); STATE.reservas = STATE.reservas.filter(function (q) { return q.id !== 'demo_r' + i; }); STATE.reservas.push(Object.assign({ id: 'demo_r' + i }, o)); });
+      vent.forEach(function (x, i) { var o = { items: {}, total: x[0], pago: x[1], fecha: fh, hora: x[2], _demo: true }; b.set(r.collection('ventas').doc('demo_v' + i), o); STATE.ventasBuffet = STATE.ventasBuffet.filter(function (q) { return q.id !== 'demo_v' + i; }); STATE.ventasBuffet.push(Object.assign({ id: 'demo_v' + i }, o)); });
+      await b.commit();
+      STATE.canchas.forEach(function (c) { c.estado = estadoCanchaDemo(c.id, STATE.reservas); });
+      updateDashboard(); renderCanchas(); renderReservas();
+      if (M) M.textContent = '✅ Cargadas ' + res.length + ' reservas y ' + vent.length + ' ventas de buffet de práctica.';
+      showToast('Datos de práctica cargados', 'green');
+    } catch (e) { _pErr('cargarPractica', e); showToast('No se pudo cargar la práctica'); }
+  };
+  window.quitarPractica = async function () {
+    if (!confirm('¿Quitar los datos de práctica? Tus reservas y ventas reales no se tocan.')) return;
+    var r = _pRef(); var M = document.getElementById('practicaMsg'); if (!r) return;
+    try {
+      var n = 0, b = dbPelotear.batch();
+      for (var k of ['reservas', 'ventas']) {
+        var sn = await r.collection(k).where('_demo', '==', true).get();
+        sn.docs.forEach(function (d) { b.delete(d.ref); n++; });
+      }
+      await b.commit();
+      STATE.reservas = STATE.reservas.filter(function (q) { return !q._demo; });
+      STATE.ventasBuffet = STATE.ventasBuffet.filter(function (q) { return !q._demo; });
+      STATE.canchas.forEach(function (c) { c.estado = estadoCanchaDemo(c.id, STATE.reservas); });
+      updateDashboard(); renderCanchas(); renderReservas();
+      if (M) M.textContent = '🧹 ' + n + ' registros de práctica quitados.';
+      showToast('Datos de práctica quitados', 'green');
+    } catch (e) { _pErr('quitarPractica', e); showToast('No se pudo quitar la práctica'); }
+  };
+
+  /* ══ BACKUP: automático al abrir (una vez por día, queda en el celular) + descargar / restaurar ══ */
+  function _bkHoyP() { return hoy(); }
+  async function _bkArmar() {
+    var r = _pRef(); var out = { app: 'PeloteAR', ver: '2.0', generadoEn: new Date().toISOString(), config: STATE.config, canchas: STATE.canchas, predios: STATE.predios, productos: STATE.productos, historialCierres: STATE.historialCierres || [] };
+    out.reservas = []; out.ventas = []; out.gastos = [];
+    if (r) {
+      var a = await r.collection('reservas').get(); out.reservas = a.docs.map(function (d) { return Object.assign({ _id: d.id }, d.data()); });
+      var v = await r.collection('ventas').get(); out.ventas = v.docs.map(function (d) { return Object.assign({ _id: d.id }, d.data()); });
+      var g = await r.collection('gastos').get(); out.gastos = g.docs.map(function (d) { return Object.assign({ _id: d.id }, d.data()); });
+    }
+    return out;
+  }
+  window.descargarBackup = async function (silencioso) {
+    try {
+      var bk = await _bkArmar(); var blob = new Blob([JSON.stringify(bk)], { type: 'application/json' }); var u = URL.createObjectURL(blob);
+      var a = document.createElement('a'); a.href = u; a.download = 'pelotear-backup-' + hoy() + '.json'; document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(u);
+      try { localStorage.setItem('pelotear-ultimo-backup', hoy()); } catch (_) {}
+      var el = document.getElementById('ultimoBackup'); if (el) el.textContent = hoy();
+      if (!silencioso) showToast('Backup descargado', 'green');
+    } catch (e) { _pErr('descargarBackup', e); if (!silencioso) showToast('No se pudo generar el backup'); }
+  };
+  window.restaurarBackup = async function (input) {
+    var f = input.files && input.files[0]; if (!f) return; var r = _pRef(); if (!r) return;
+    try {
+      var bk = JSON.parse(await f.text());
+      if (bk.app !== 'PeloteAR') { showToast('Ese archivo no es un backup de PeloteAR'); return; }
+      if (!confirm('¿Restaurar este backup? Se suman/actualizan los datos del archivo; no se borra nada.')) return;
+      var ops = [];
+      ops.push([r.collection('datos').doc('config'), bk.config || {}]); ops.push([r.collection('datos').doc('productos'), { lista: bk.productos || [] }]);
+      (bk.reservas || []).forEach(function (x) { var id = x._id; var o = Object.assign({}, x); delete o._id; if (id) ops.push([r.collection('reservas').doc(id), o]); });
+      (bk.ventas || []).forEach(function (x) { var id = x._id; var o = Object.assign({}, x); delete o._id; if (id) ops.push([r.collection('ventas').doc(id), o]); });
+      (bk.gastos || []).forEach(function (x) { var id = x._id; var o = Object.assign({}, x); delete o._id; if (id) ops.push([r.collection('gastos').doc(id), o]); });
+      for (var i = 0; i < ops.length; i += 400) { var b = dbPelotear.batch(); ops.slice(i, i + 400).forEach(function (o) { b.set(o[0], _pLimpio(o[1]), { merge: true }); }); await b.commit(); }
+      showToast('Backup restaurado (' + ops.length + ' registros). Recargando…', 'green'); setTimeout(function () { location.reload(); }, 1500);
+    } catch (e) { _pErr('restaurarBackup', e); showToast('No se pudo restaurar el backup'); }
+    input.value = '';
+  };
+  setTimeout(function () { try { if (window.CURRENT_USER && localStorage.getItem('pelotear-ultimo-backup') !== hoy()) descargarBackup(true); } catch (_) {} }, 20000);
+
+  // P2: Exportar CSV reservas del día
+  function exportarCSVReservas() {
+    const fechaStr = hoy();
+    const reservas = STATE.reservas.filter(r => r.fecha === fechaStr);
+    if (!reservas.length) { showToast('No hay reservas hoy para exportar'); return; }
+    const headers = ['Hora','Duración','Cancha','Deporte','Cliente','Teléfono','Precio','Pago'];
+    const filas = reservas.map(r => {
+      const cancha = STATE.canchas.find(c => c.id === r.canchaId);
+      return [
+        r.hora||'', (r.duracion||60)+'min',
+        cancha ? cancha.nombre : '',
+        cancha ? cancha.deporte : '',
+        r.nombre||'', r.tel||'',
+        r.precio||0, r.pago||''
+      ].map(v => '"'+String(v).replace(/"/g,'""')+'"').join(',');
+    });
+    const csv = [headers.join(','), ...filas].join('\n');
+    const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href=url; a.download='pelotear-reservas-'+fechaStr+'.csv';
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast('✅ CSV exportado');
+  }
+
+
+  // P3: Service Worker
+  if ('serviceWorker' in navigator) {
+    Promise.resolve()
+      .catch(e => console.warn('SW error:', e));
+  }
+
+</script>
+</body>
+</html>
